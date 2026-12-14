@@ -1,0 +1,283 @@
+name: Update Stats
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout stats branch if present
+        run: |
+          git init stats-repo
+          cd stats-repo
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads origin stats >/dev/null 2>&1; then
+            git fetch --depth 1 origin stats
+            git checkout -b stats FETCH_HEAD
+          else
+            git checkout --orphan stats
+          fi
+
+      - name: Fetch store and GitHub stats
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+
+          const CHROME_ID = "apgkphplddmjkoogmoijendkdjaaeiii";
+          const FIREFOX_SLUG = "cerolingo";
+          const REPO = process.env.GITHUB_REPOSITORY || "ancym0n/Cerolingo";
+          const OUT_PATH = path.join("stats-repo", "stats.json");
+
+          let prev = {};
+          try {
+            if (fs.existsSync(OUT_PATH)) {
+              prev = JSON.parse(fs.readFileSync(OUT_PATH, "utf8")) || {};
+            }
+          } catch {}
+
+          function parseCount(raw) {
+            if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
+              return Math.round(raw);
+            }
+            if (typeof raw !== "string") return null;
+            const cleaned = raw.trim().toLowerCase().replace(/,/g, "");
+            const match = cleaned.match(/^([\d.]+)\s*([km])?\+?$/);
+            if (!match) return null;
+            const num = parseFloat(match[1]);
+            if (!Number.isFinite(num) || num < 0) return null;
+            if (match[2] === "k") return Math.round(num * 1000);
+            if (match[2] === "m") return Math.round(num * 1000000);
+            return Math.round(num);
+          }
+
+          function parseRating(raw) {
+            if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
+              return Math.min(5, Math.round(raw * 10) / 10);
+            }
+            if (typeof raw !== "string") return null;
+            const num = parseFloat(raw);
+            if (!Number.isFinite(num) || num <= 0) return null;
+            return Math.min(5, Math.round(num * 10) / 10);
+          }
+
+          function parseVersionTag(raw) {
+            if (typeof raw !== "string") return null;
+            const m = raw.match(/v?(\d+\.\d+(?:\.\d+)?(?:-[\w.-]+)?)/i);
+            return m ? `v${m[1]}` : null;
+          }
+
+          async function fetchChrome() {
+            const url = `https://chromewebstore.google.com/detail/cerolingo/${CHROME_ID}?hl=en`;
+            const res = await fetch(url, {
+              headers: {
+                "Accept-Language": "en-US,en;q=0.9",
+                "User-Agent":
+                  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              },
+              signal: AbortSignal.timeout(10000),
+            });
+            if (!res.ok) throw new Error(`Chrome HTTP ${res.status}`);
+            const html = await res.text();
+
+            let users = null;
+            const spanMatch = html.match(
+              /<span[^>]*>\s*([\d,.]+[kKmM]?\+?)\s*<\/span>\s*<span[^>]*>\s*users\s*<\/span>/i,
+            );
+            if (spanMatch) users = parseCount(spanMatch[1]);
+
+            if (users === null) {
+              const textMatch = html.match(/\b([\d,.]+[kKmM]?\+?)\s+users\b/i);
+              if (textMatch) users = parseCount(textMatch[1]);
+            }
+
+            if (users === null) {
+              const dataMatch = html.match(
+                /"Cerolingo",\s*\d+(?:\.\d+)?,\s*\d+,[^\]]*\],\s*\d+,\s*null,\s*(\d+)/,
+              );
+              if (dataMatch) users = parseCount(dataMatch[1]);
+            }
+
+            let rating = null;
+            const ratingMatch = html.match(/(\d+(?:\.\d+)?)\s+out of\s+5/i);
+            if (ratingMatch) rating = parseRating(ratingMatch[1]);
+
+            if (rating === null) {
+              const arrRatingMatch = html.match(
+                /"Cerolingo",\s*(\d+(?:\.\d+)?),\s*\d+/,
+              );
+              if (arrRatingMatch) rating = parseRating(arrRatingMatch[1]);
+            }
+
+            return { users, rating };
+          }
+
+          async function fetchFirefox() {
+            const res = await fetch(
+              `https://addons.mozilla.org/api/v5/addons/addon/${FIREFOX_SLUG}/`,
+              { signal: AbortSignal.timeout(10000) },
+            );
+            if (!res.ok) throw new Error(`Firefox HTTP ${res.status}`);
+            const data = await res.json();
+            return {
+              users:
+                typeof data?.average_daily_users === "number"
+                  ? Math.round(data.average_daily_users)
+                  : null,
+              weeklyDownloads:
+                typeof data?.weekly_downloads === "number"
+                  ? Math.round(data.weekly_downloads)
+                  : null,
+              rating: parseRating(data?.ratings?.average),
+            };
+          }
+
+          async function fetchGitHub() {
+            const headers = {
+              Accept: "application/vnd.github+json",
+              "User-Agent": "cerolingo-stats-updater",
+            };
+            if (process.env.GITHUB_TOKEN) {
+              headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+            }
+            const [repoRes, relRes] = await Promise.all([
+              fetch(`https://api.github.com/repos/${REPO}`, {
+                headers,
+                signal: AbortSignal.timeout(10000),
+              }),
+              fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, {
+                headers,
+                signal: AbortSignal.timeout(10000),
+              }),
+            ]);
+            let stars = null;
+            if (repoRes.ok) {
+              const repo = await repoRes.json();
+              if (typeof repo?.stargazers_count === "number") {
+                stars = repo.stargazers_count;
+              }
+            }
+            let version = null;
+            let downloads = null;
+            if (relRes.ok) {
+              const releases = await relRes.json();
+              if (Array.isArray(releases) && releases.length > 0) {
+                version = parseVersionTag(releases[0]?.tag_name);
+                let total = 0;
+                for (const rel of releases) {
+                  for (const asset of rel?.assets || []) {
+                    if (typeof asset?.download_count === "number") {
+                      total += asset.download_count;
+                    }
+                  }
+                }
+                downloads = total;
+              }
+            }
+            return { version, downloads, stars };
+          }
+
+          (async () => {
+            const [chromeRes, firefoxRes, ghRes] = await Promise.allSettled([
+              fetchChrome(),
+              fetchFirefox(),
+              fetchGitHub(),
+            ]);
+
+            const chrome =
+              chromeRes.status === "fulfilled" ? chromeRes.value : {};
+            const firefox =
+              firefoxRes.status === "fulfilled" ? firefoxRes.value : {};
+            const gh = ghRes.status === "fulfilled" ? ghRes.value : {};
+
+            if (chromeRes.status === "rejected") {
+              console.warn("Chrome fetch failed:", chromeRes.reason?.message);
+            }
+            if (firefoxRes.status === "rejected") {
+              console.warn("Firefox fetch failed:", firefoxRes.reason?.message);
+            }
+            if (ghRes.status === "rejected") {
+              console.warn("GitHub fetch failed:", ghRes.reason?.message);
+            }
+
+            const pick = (fresh, fallback) =>
+              fresh !== null && fresh !== undefined ? fresh : (fallback ?? null);
+
+            const core = {
+              version: pick(gh.version, prev.version),
+              github: {
+                downloads: pick(gh.downloads, prev.github?.downloads),
+                stars: pick(gh.stars, prev.github?.stars),
+              },
+              chrome: {
+                users: pick(chrome.users, prev.chrome?.users),
+                rating: pick(chrome.rating, prev.chrome?.rating),
+              },
+              firefox: {
+                users: pick(firefox.users, prev.firefox?.users),
+                weeklyDownloads: pick(
+                  firefox.weeklyDownloads,
+                  prev.firefox?.weeklyDownloads,
+                ),
+                rating: pick(firefox.rating, prev.firefox?.rating),
+              },
+            };
+
+            const prevCore = {
+              version: prev.version ?? null,
+              github: {
+                downloads: prev.github?.downloads ?? null,
+                stars: prev.github?.stars ?? null,
+              },
+              chrome: {
+                users: prev.chrome?.users ?? null,
+                rating: prev.chrome?.rating ?? null,
+              },
+              firefox: {
+                users: prev.firefox?.users ?? null,
+                weeklyDownloads: prev.firefox?.weeklyDownloads ?? null,
+                rating: prev.firefox?.rating ?? null,
+              },
+            };
+
+            const changed =
+              !fs.existsSync(OUT_PATH) ||
+              JSON.stringify(core) !== JSON.stringify(prevCore);
+
+            if (!changed) {
+              console.log("Stats unchanged:", JSON.stringify(core));
+              return;
+            }
+
+            const next = {
+              updatedAt: new Date().toISOString(),
+              ...core,
+            };
+            fs.writeFileSync(OUT_PATH, JSON.stringify(next, null, 2) + "\n");
+            console.log("Updated stats.json:", JSON.stringify(next));
+          })();
+          EOF
+
+      - name: Commit and push stats branch
+        run: |
+          cd stats-repo
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to push."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats.json
+          git commit -m "[📊] Update stats snapshot"
+          git push origin HEAD:stats
