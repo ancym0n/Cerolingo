@@ -58,6 +58,33 @@
     transform: translateY(-2px);
     box-shadow: 0 calc(0.26rem + 2px) 0 0 var(--dark-main-color);
   }
+
+  .vp-big-play:hover {
+    background-color: #889eff;
+    transform: translate(-50%, calc(-50% - 2px)) scale(1.04);
+    box-shadow: 0 calc(0.36rem + 2px) 0 0 var(--dark-main-color);
+    color: #ffffff;
+  }
+
+  .vp-btn:hover {
+    background-color: rgba(104, 119, 254, 0.28);
+    border-color: var(--main-color);
+    transform: translateY(-1px);
+    box-shadow: 0 calc(0.16rem + 1px) 0 0 var(--dark-main-color);
+  }
+
+  .vp-progress:hover .vp-track {
+    height: 0.54rem;
+  }
+
+  .vp-progress:hover .vp-thumb {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+
+  .vp-progress:hover .vp-tooltip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }
 
 /* Tactile press states across desktop and touch */
@@ -119,6 +146,17 @@ a.stat-item:active {
   color: var(--title-color);
   opacity: 1;
   text-decoration: underline;
+}
+
+.vp-big-play:active {
+  transform: translate(-50%, calc(-50% + 2px)) scale(0.96);
+  box-shadow: 0 0.14rem 0 0 var(--dark-main-color);
+}
+
+.vp-btn:active {
+  background-color: rgba(104, 119, 254, 0.36);
+  transform: translateY(1.5px);
+  box-shadow: 0 0.05rem 0 0 var(--dark-main-color);
 }
 
 /* Crisp keyboard focus rings for every interactive element */
@@ -194,4 +232,41 @@ a.stat-item:focus-visible {
   box-shadow: none;
   color: var(--title-color);
   opacity: 1;
+}
+
+.video-player:focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 4px;
+  box-shadow:
+    0 0.45rem 0 0 var(--dark-main-color),
+    0 0 0 7px var(--focus-glow);
+}
+
+.vp-big-play:focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow:
+    0 0.36rem 0 0 var(--dark-main-color),
+    0 0 0 6px var(--focus-glow);
+}
+
+.vp-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  background-color: rgba(104, 119, 254, 0.28);
+  border-color: var(--focus-ring);
+}
+
+.vp-progress:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.vp-progress:focus-visible .vp-thumb {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+.vp-volume:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
 }

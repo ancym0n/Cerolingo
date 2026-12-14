@@ -108,7 +108,7 @@
             id="version"
             aria-label="Latest GitHub release"
             data-i18n-attr="aria-label:common.latestReleaseAria"
-            >v3.4.1</a
+            >v3.4.2</a
           >
         </section>
 
@@ -203,7 +203,7 @@
 
       <div id="scroll-cue-wrap">
         <a
-          href="#why"
+          href="#demo"
           id="scroll-cue"
           aria-label="Scroll down for more info"
           data-i18n-attr="aria-label:hero.scrollCueAria"
@@ -228,6 +228,203 @@
         </a>
       </div>
     </div>
+
+    <section id="demo" data-reveal>
+      <div class="section-head">
+        <h2 class="section-heading" data-i18n="demo.title">
+          See it in action
+        </h2>
+        <p class="section-sub" data-i18n="demo.subtitle">
+          A quick look at Auto Solver, tactile cursor feedback, and the in-page
+          Mod Menu.
+        </p>
+      </div>
+
+      <div
+        class="video-player"
+        data-state="paused"
+        tabindex="0"
+        role="region"
+        aria-label="Cerolingo demo video player"
+        data-i18n-attr="aria-label:demo.regionAria"
+      >
+        <div class="vp-stage">
+          <video
+            id="demo-video"
+            preload="metadata"
+            playsinline
+            poster="src/img/demo-poster.jpg"
+          >
+            <source src="src/media/cerolingo-demo.mp4" type="video/mp4" />
+          </video>
+
+          <button
+            type="button"
+            class="vp-big-play"
+            aria-label="Play demo video"
+            data-i18n-attr="aria-label:demo.bigPlayAria"
+          >
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+              <path
+                d="M7.5 5.4c0-1 1.1-1.6 1.9-1.1l10.2 6.6c.8.5.8 1.7 0 2.2L9.4 19.7c-.8.5-1.9-.1-1.9-1.1V5.4z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <div class="vp-controls">
+          <button
+            type="button"
+            class="vp-btn vp-play"
+            aria-label="Play video"
+            data-i18n-attr="aria-label:demo.playAria"
+          >
+            <svg
+              class="vp-icon-play"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <path
+                d="M7.5 5.4c0-1 1.1-1.6 1.9-1.1l10.2 6.6c.8.5.8 1.7 0 2.2L9.4 19.7c-.8.5-1.9-.1-1.9-1.1V5.4z"
+                fill="currentColor"
+              />
+            </svg>
+            <svg
+              class="vp-icon-pause"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <rect x="6" y="4.5" width="4.4" height="15" rx="1.6" fill="currentColor" />
+              <rect x="13.6" y="4.5" width="4.4" height="15" rx="1.6" fill="currentColor" />
+            </svg>
+          </button>
+
+          <span class="vp-time" aria-live="off">0:00 / 0:18</span>
+
+          <div
+            class="vp-progress"
+            role="slider"
+            tabindex="0"
+            aria-label="Video seek bar"
+            data-i18n-attr="aria-label:demo.progressAria"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-valuetext="0:00"
+          >
+            <div class="vp-track">
+              <div class="vp-buffered"></div>
+              <div class="vp-filled"></div>
+            </div>
+            <div class="vp-thumb"></div>
+            <div class="vp-tooltip" aria-hidden="true">0:00</div>
+          </div>
+
+          <div class="vp-volume-wrap">
+            <button
+              type="button"
+              class="vp-btn vp-mute"
+              aria-label="Mute audio"
+              data-i18n-attr="aria-label:demo.muteAria"
+            >
+              <svg
+                class="vp-icon-vol"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4.5 9.8c0-.8.6-1.4 1.4-1.4h3l4.6-3.7c.9-.7 2-.1 2 1v12.6c0 1.1-1.1 1.7-2 1L8.9 15.6h-3c-.8 0-1.4-.6-1.4-1.4V9.8z"
+                  fill="currentColor"
+                />
+                <path
+                  d="M18.4 8.6a5.4 5.4 0 0 1 0 6.8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <svg
+                class="vp-icon-muted"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4.5 9.8c0-.8.6-1.4 1.4-1.4h3l4.6-3.7c.9-.7 2-.1 2 1v12.6c0 1.1-1.1 1.7-2 1L8.9 15.6h-3c-.8 0-1.4-.6-1.4-1.4V9.8z"
+                  fill="currentColor"
+                />
+                <path
+                  d="M17.5 9.5l4 5m0-5l-4 5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+            <input
+              type="range"
+              class="vp-volume"
+              min="0"
+              max="1"
+              step="0.02"
+              value="1"
+              aria-label="Volume"
+              data-i18n-attr="aria-label:demo.volumeAria"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="vp-btn vp-fullscreen"
+            aria-label="Enter fullscreen"
+            data-i18n-attr="aria-label:demo.fullscreenAria"
+          >
+            <svg
+              class="vp-icon-fs-enter"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <svg
+              class="vp-icon-fs-exit"
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <path
+                d="M9 5v4H5M15 9V5h4M19 15h-4v4M9 19v-4H5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
 
     <section id="why" data-reveal>
       <div class="section-head">

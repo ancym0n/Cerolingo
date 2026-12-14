@@ -33,6 +33,20 @@
     "scrollCue": "More",
     "scrollCueAria": "Scroll down for more info"
   },
+  "demo": {
+    "title": "See it in action",
+    "subtitle": "A quick look at Auto Solver, tactile cursor feedback, and the in-page Mod Menu.",
+    "regionAria": "Cerolingo demo video player",
+    "playAria": "Play video",
+    "pauseAria": "Pause video",
+    "bigPlayAria": "Play demo video",
+    "progressAria": "Video seek bar",
+    "muteAria": "Mute audio",
+    "unmuteAria": "Unmute audio",
+    "volumeAria": "Volume",
+    "fullscreenAria": "Enter fullscreen",
+    "exitFullscreenAria": "Exit fullscreen"
+  },
   "why": {
     "title": "Free & Open Source",
     "subtitleHtml": "All automation stays free under <i>GPLv3</i> with readable source code and no telemetry.",

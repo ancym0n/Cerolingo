@@ -1004,7 +1004,9 @@ function setupScrollReveal() {
 function setupScrollCue() {
   const cueWrap = document.getElementById("scroll-cue-wrap");
   const target =
-    document.getElementById("why") || document.getElementById("faq");
+    document.getElementById("demo") ||
+    document.getElementById("why") ||
+    document.getElementById("faq");
   if (!cueWrap || !target) return;
 
   const update = () => {
@@ -1032,8 +1034,241 @@ window.addEventListener("cerolingo:localechange", () => {
   }
 });
 
+function formatVideoTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return "0:00";
+  const total = Math.floor(sec);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function setupVideoPlayer() {
+  const player = document.querySelector(".video-player");
+  const video = document.getElementById("demo-video");
+  if (!player || !video) return;
+
+  const stage = player.querySelector(".vp-stage");
+  const bigPlay = player.querySelector(".vp-big-play");
+  const playBtn = player.querySelector(".vp-play");
+  const muteBtn = player.querySelector(".vp-mute");
+  const fsBtn = player.querySelector(".vp-fullscreen");
+  const timeEl = player.querySelector(".vp-time");
+  const progressEl = player.querySelector(".vp-progress");
+  const tooltipEl = player.querySelector(".vp-tooltip");
+  const volumeEl = player.querySelector(".vp-volume");
+
+  const updateLabels = () => {
+    const isPlaying = !video.paused && !video.ended;
+    player.dataset.state = isPlaying ? "playing" : "paused";
+    if (playBtn) {
+      playBtn.setAttribute(
+        "aria-label",
+        isPlaying
+          ? tr("demo.pauseAria", null, "Pause video")
+          : tr("demo.playAria", null, "Play video"),
+      );
+    }
+
+    const isMuted = video.muted || video.volume === 0;
+    player.dataset.muted = isMuted ? "true" : "false";
+    if (muteBtn) {
+      muteBtn.setAttribute(
+        "aria-label",
+        isMuted
+          ? tr("demo.unmuteAria", null, "Unmute audio")
+          : tr("demo.muteAria", null, "Mute audio"),
+      );
+    }
+
+    const isFs = document.fullscreenElement === player;
+    player.dataset.fullscreen = isFs ? "true" : "false";
+    if (fsBtn) {
+      fsBtn.setAttribute(
+        "aria-label",
+        isFs
+          ? tr("demo.exitFullscreenAria", null, "Exit fullscreen")
+          : tr("demo.fullscreenAria", null, "Enter fullscreen"),
+      );
+    }
+  };
+
+  const updateProgress = () => {
+    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+    const cur = video.currentTime || 0;
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+
+    if (progressEl) {
+      progressEl.style.setProperty("--progress", `${pct.toFixed(2)}%`);
+      progressEl.setAttribute("aria-valuenow", String(Math.round(pct)));
+      progressEl.setAttribute("aria-valuetext", formatVideoTime(cur));
+      if (dur > 0 && video.buffered && video.buffered.length > 0) {
+        const end = video.buffered.end(video.buffered.length - 1);
+        const bufPct = Math.min(100, Math.max(0, (end / dur) * 100));
+        progressEl.style.setProperty("--buffered", `${bufPct.toFixed(2)}%`);
+      }
+    }
+    if (timeEl) {
+      timeEl.textContent = `${formatVideoTime(cur)} / ${formatVideoTime(dur || 18)}`;
+    }
+  };
+
+  const updateVolumeSlider = () => {
+    if (!volumeEl) return;
+    const val = video.muted ? 0 : video.volume;
+    volumeEl.value = String(val);
+    volumeEl.style.setProperty("--vol", `${Math.round(val * 100)}%`);
+  };
+
+  const togglePlay = () => {
+    if (video.paused || video.ended) {
+      if (video.ended) video.currentTime = 0;
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  };
+
+  const toggleMute = () => {
+    if (video.muted || video.volume === 0) {
+      video.muted = false;
+      if (video.volume === 0) video.volume = 0.8;
+    } else {
+      video.muted = true;
+    }
+    updateLabels();
+    updateVolumeSlider();
+  };
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement === player) {
+      document.exitFullscreen?.().catch(() => {});
+    } else if (player.requestFullscreen) {
+      player.requestFullscreen().catch(() => {});
+    } else if (typeof video.webkitEnterFullscreen === "function") {
+      video.webkitEnterFullscreen();
+    }
+  };
+
+  const ratioFromClientX = (clientX) => {
+    const rect = progressEl.getBoundingClientRect();
+    if (!rect.width) return 0;
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  };
+
+  const seekByRatio = (ratio) => {
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      video.currentTime = ratio * video.duration;
+      updateProgress();
+    }
+  };
+
+  stage?.addEventListener("click", (e) => {
+    if (e.target.closest("button")) return;
+    togglePlay();
+  });
+  bigPlay?.addEventListener("click", togglePlay);
+  playBtn?.addEventListener("click", togglePlay);
+  muteBtn?.addEventListener("click", toggleMute);
+  fsBtn?.addEventListener("click", toggleFullscreen);
+
+  volumeEl?.addEventListener("input", () => {
+    const v = Number(volumeEl.value);
+    video.volume = v;
+    video.muted = v === 0;
+    updateLabels();
+    updateVolumeSlider();
+  });
+
+  if (progressEl) {
+    let scrubbing = false;
+    const syncTip = (ratio) => {
+      if (!tooltipEl) return;
+      const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 18;
+      tooltipEl.textContent = formatVideoTime(ratio * dur);
+      progressEl.style.setProperty(
+        "--tip-left",
+        `${Math.min(96, Math.max(4, ratio * 100)).toFixed(2)}%`,
+      );
+    };
+
+    progressEl.addEventListener("pointerdown", (e) => {
+      scrubbing = true;
+      progressEl.classList.add("is-scrubbing");
+      progressEl.setPointerCapture?.(e.pointerId);
+      const r = ratioFromClientX(e.clientX);
+      seekByRatio(r);
+      syncTip(r);
+    });
+    progressEl.addEventListener("pointermove", (e) => {
+      const r = ratioFromClientX(e.clientX);
+      syncTip(r);
+      if (scrubbing) seekByRatio(r);
+    });
+    const endScrub = (e) => {
+      if (!scrubbing) return;
+      scrubbing = false;
+      progressEl.classList.remove("is-scrubbing");
+      progressEl.releasePointerCapture?.(e.pointerId);
+    };
+    progressEl.addEventListener("pointerup", endScrub);
+    progressEl.addEventListener("pointercancel", endScrub);
+  }
+
+  player.addEventListener("keydown", (e) => {
+    if (e.target === volumeEl && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      return;
+    }
+    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+    if (e.key === " " || e.key === "k" || e.key === "K") {
+      if (e.target.tagName === "BUTTON" && e.key === " ") return;
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === "m" || e.key === "M") {
+      e.preventDefault();
+      toggleMute();
+    } else if (e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if (e.key === "ArrowLeft" && dur > 0) {
+      e.preventDefault();
+      video.currentTime = Math.max(0, video.currentTime - 5);
+      updateProgress();
+    } else if (e.key === "ArrowRight" && dur > 0) {
+      e.preventDefault();
+      video.currentTime = Math.min(dur, video.currentTime + 5);
+      updateProgress();
+    } else if (e.key === "Home" && dur > 0) {
+      e.preventDefault();
+      video.currentTime = 0;
+      updateProgress();
+    } else if (e.key === "End" && dur > 0) {
+      e.preventDefault();
+      video.currentTime = dur;
+      updateProgress();
+    }
+  });
+
+  ["loadedmetadata", "durationchange", "timeupdate", "seeking", "seeked", "progress"].forEach((ev) => {
+    video.addEventListener(ev, updateProgress);
+  });
+  ["play", "pause", "ended"].forEach((ev) => {
+    video.addEventListener(ev, updateLabels);
+  });
+  video.addEventListener("volumechange", () => {
+    updateLabels();
+    updateVolumeSlider();
+  });
+  document.addEventListener("fullscreenchange", updateLabels);
+  window.addEventListener("cerolingo:localechange", updateLabels);
+
+  updateLabels();
+  updateProgress();
+  updateVolumeSlider();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   setLoaderProgress(0.12);
+  setupVideoPlayer();
   setupScrollReveal();
   setupScrollCue();
   updateStatDividers();
