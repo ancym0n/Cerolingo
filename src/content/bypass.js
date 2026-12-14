@@ -31,7 +31,11 @@ function injectLegendaryBypass() {
     );
     const bypassBtn = practiceButton.cloneNode(true);
 
-    bypassBtn.innerText = "Legendary Bypass +40 XP";
+    bypassBtn.innerText = t(
+      "legendaryBypassButton",
+      null,
+      "Legendary Bypass +40 XP",
+    );
     bypassBtn.id = "legendaryBypass";
     bypassBtn.removeAttribute("type");
     bypassBtn.setAttribute("href", legendaryHref);

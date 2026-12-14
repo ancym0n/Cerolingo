@@ -1,0 +1,114 @@
+{
+  "extName": {
+    "message": "Cerolingo"
+  },
+  "extDescription": {
+    "message": "Free, open-source Duolingo lesson automation and auto-solver extension"
+  },
+  "menuLessonLoop": {
+    "message": "Lesson loop"
+  },
+  "menuXpFarming": {
+    "message": "XP Farming"
+  },
+  "menuSettings": {
+    "message": "Settings"
+  },
+  "menuBack": {
+    "message": "Back"
+  },
+  "settingAutoSolver": {
+    "message": "Auto solver"
+  },
+  "settingBlueAnimations": {
+    "message": "Blue animations"
+  },
+  "settingAudioBlocking": {
+    "message": "Audio blocking"
+  },
+  "settingLessonsHighlighter": {
+    "message": "Lessons highlighter"
+  },
+  "settingLegendaryBypass": {
+    "message": "Legendary bypass"
+  },
+  "xpInstant": {
+    "message": "Instant 90 XP"
+  },
+  "xpStartLoop": {
+    "message": "Start loop"
+  },
+  "xpStopLoop": {
+    "message": "Stop loop"
+  },
+  "xpLoopCount": {
+    "message": "[$COUNT$] ~$XP$ XP",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "xp": {
+        "content": "$2"
+      }
+    }
+  },
+  "xpTotal": {
+    "message": "$AMOUNT$ XP",
+    "placeholders": {
+      "amount": {
+        "content": "$1"
+      }
+    }
+  },
+  "xpLabel": {
+    "message": "XP"
+  },
+  "pathStartAutoPath": {
+    "message": "Start auto-path"
+  },
+  "pathStopAutoPath": {
+    "message": "Stop auto-path"
+  },
+  "pathStartLessonLoop": {
+    "message": "Start lesson loop"
+  },
+  "pathStopLessonLoop": {
+    "message": "Stop lesson loop"
+  },
+  "storyMissingId": {
+    "message": "Unable to find Story ID. Please complete one story lesson first."
+  },
+  "storyMissingUrl": {
+    "message": "Unable to find Story URL. Please complete one story lesson first."
+  },
+  "legendaryBypassButton": {
+    "message": "Legendary Bypass +40 XP"
+  },
+  "popupTagline": {
+    "message": "100% free & open-source"
+  },
+  "popupChromeStore": {
+    "message": "Chrome Store"
+  },
+  "popupFirefoxAddons": {
+    "message": "Firefox Add-ons"
+  },
+  "popupSourceCode": {
+    "message": "Source Code"
+  },
+  "popupLeaveReview": {
+    "message": "Leave a review"
+  },
+  "popupChrome": {
+    "message": "Chrome"
+  },
+  "popupFirefox": {
+    "message": "Firefox"
+  },
+  "popupMadeBy": {
+    "message": "Made by"
+  },
+  "popupReportBug": {
+    "message": "Report a bug"
+  }
+}

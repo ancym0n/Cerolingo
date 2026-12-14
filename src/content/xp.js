@@ -42,7 +42,7 @@ function renderXpBadge(targetBox) {
     icon = document.createElement("img");
     icon.id = "cerolingoModMenuXpIcon";
     icon.src = XP_ICON_URL;
-    icon.alt = "XP";
+    icon.alt = t("xpLabel", null, "XP");
 
     valSpan = document.createElement("span");
     valSpan.id = "cerolingoModMenuXpValue";
@@ -52,7 +52,7 @@ function renderXpBadge(targetBox) {
 
   valSpan.textContent =
     typeof lastKnownTotalXp === "number"
-      ? `${lastKnownTotalXp.toLocaleString()} XP`
+      ? t("xpTotal", [lastKnownTotalXp.toLocaleString()], "$1 XP")
       : "...";
 }
 
@@ -158,13 +158,13 @@ function loopPointExploit(el) {
   if (!loopExploitEnabled) {
     loopNum = 0;
     el.setAttribute("running", "false");
-    el.innerText = "Start loop";
+    el.innerText = t("xpStartLoop", null, "Start loop");
     return;
   }
 
   loopNum = 0;
   el.setAttribute("running", "true");
-  el.innerText = "Stop loop";
+  el.innerText = t("xpStopLoop", null, "Stop loop");
 
   loopExploitInterval = setInterval(() => {
     if (!loopExploitEnabled) {
@@ -177,11 +177,15 @@ function loopPointExploit(el) {
     givePoints();
 
     const btn = document.getElementById(`${modMenuId}Loop`) || el;
-    btn.innerText = "Stop loop";
+    btn.innerText = t("xpStopLoop", null, "Stop loop");
 
     const loopCount = document.createElement("p");
     loopCount.id = `${modMenuId}LoopCount`;
-    loopCount.textContent = `[${loopNum}] ~${loopNum * 90} XP`;
+    loopCount.textContent = t(
+      "xpLoopCount",
+      [loopNum, loopNum * 90],
+      "[$1] ~$2 XP",
+    );
     btn.appendChild(loopCount);
   }, 1000);
 }

@@ -9,8 +9,9 @@
       href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&display=swap"
       rel="stylesheet"
     />
+    <script src="../i18n.js" defer></script>
     <script src="./popup.js" defer></script>
-    <title>Cerolingo</title>
+    <title data-i18n="extName">Cerolingo</title>
     <link rel="stylesheet" href="./popup.css" />
   </head>
   <body>
@@ -20,16 +21,22 @@
       rel="noopener"
       id="title"
     >
-      <img id="logo" src="../../assets/title.svg" alt="Cerolingo" />
+      <img
+        id="logo"
+        src="../../assets/title.svg"
+        alt="Cerolingo"
+        data-i18n-attr="alt:extName"
+      />
     </a>
 
-    <p id="tagline">100% free &amp; open-source</p>
+    <p id="tagline" data-i18n="popupTagline">100% free &amp; open-source</p>
 
     <div class="extension-links">
       <a
         href="https://chromewebstore.google.com/detail/cerolingo/apgkphplddmjkoogmoijendkdjaaeiii"
         target="_blank"
         rel="noopener"
+        data-i18n="popupChromeStore"
         >Chrome Store</a
       >
 
@@ -37,6 +44,7 @@
         href="https://addons.mozilla.org/firefox/addon/cerolingo/"
         target="_blank"
         rel="noopener"
+        data-i18n="popupFirefoxAddons"
         >Firefox Add-ons</a
       >
     </div>
@@ -48,29 +56,31 @@
       id="github"
     >
       <img src="../../assets/github.svg" alt="" />
-      <span>Source Code</span>
+      <span data-i18n="popupSourceCode">Source Code</span>
     </a>
 
     <div class="review-section">
-      <p class="review-heading">Leave a review</p>
+      <p class="review-heading" data-i18n="popupLeaveReview">Leave a review</p>
       <div class="review-links">
         <a
           href="https://chromewebstore.google.com/detail/cerolingo/apgkphplddmjkoogmoijendkdjaaeiii/reviews"
           target="_blank"
           rel="noopener"
+          data-i18n="popupChrome"
           >Chrome</a
         >
         <a
           href="https://addons.mozilla.org/firefox/addon/cerolingo/reviews/"
           target="_blank"
           rel="noopener"
+          data-i18n="popupFirefox"
           >Firefox</a
         >
       </div>
     </div>
 
     <footer id="credit">
-      <span>Made by</span>
+      <span data-i18n="popupMadeBy">Made by</span>
       <a href="https://github.com/ancym0n" target="_blank" rel="noopener"
         >ancymon</a
       >
@@ -80,6 +90,7 @@
         target="_blank"
         rel="noopener"
         class="muted"
+        data-i18n="popupReportBug"
         >Report a bug</a
       >
       <span>·</span>
