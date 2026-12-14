@@ -42,9 +42,10 @@ function initModMenu() {
 
   const containerDiv = document.createElement("div");
   containerDiv.id = modMenuId;
-  containerDiv.style.backgroundColor = window.getComputedStyle(
-    document.body,
-  ).backgroundColor;
+  const bodyBg = window.getComputedStyle(document.body).backgroundColor;
+  if (bodyBg && bodyBg !== "rgba(0, 0, 0, 0)" && bodyBg !== "transparent") {
+    containerDiv.style.backgroundColor = bodyBg;
+  }
 
   if (localStorage.getItem("cerolingoMinimized") === "true") {
     containerDiv.classList.add("cerolingoMinimized");
@@ -202,9 +203,10 @@ setInterval(() => {
   if (!containerDiv) {
     initModMenu();
   } else if (document.body) {
-    containerDiv.style.backgroundColor = window.getComputedStyle(
-      document.body,
-    ).backgroundColor;
+    const bodyBg = window.getComputedStyle(document.body).backgroundColor;
+    if (bodyBg && bodyBg !== "rgba(0, 0, 0, 0)" && bodyBg !== "transparent") {
+      containerDiv.style.backgroundColor = bodyBg;
+    }
   }
 }, 500);
 
@@ -213,6 +215,19 @@ chrome.storage.onChanged.addListener((changes) => {
     chrome.storage.local.get(["currentView"], (data) => {
       if (data.currentView === "xp" || data.currentView === "story") {
         loadView(data.currentView, false);
+      }
+    });
+  }
+  if (
+    changes.audioBlock ||
+    changes.storyHighlight ||
+    changes.legendaryBypass ||
+    changes.autoSolver ||
+    changes.botHighlight
+  ) {
+    chrome.storage.local.get(["currentView"], (data) => {
+      if (data.currentView === "settings") {
+        loadView("settings", false);
       }
     });
   }
@@ -239,9 +254,9 @@ async function loadView(id, animate = true) {
 
   if (id === "main") {
     const buttons = [
-      ["story", "Lesson loop"],
-      ["xp", "XP Farming"],
-      ["settings", "Settings"],
+      ["story", t("menuLessonLoop", null, "Lesson loop")],
+      ["xp", t("menuXpFarming", null, "XP Farming")],
+      ["settings", t("menuSettings", null, "Settings")],
     ];
 
     buttons.forEach(([viewId, label]) => {
@@ -253,11 +268,14 @@ async function loadView(id, animate = true) {
     });
   } else if (id === "settings") {
     const settings = [
-      ["autoSolver", "Auto solver"],
-      ["botHighlight", "Blue animations"],
-      ["audioBlock", "Audio blocking"],
-      ["storyHighlight", "Lessons highlighter"],
-      ["legendaryBypass", "Legendary bypass"],
+      ["autoSolver", t("settingAutoSolver", null, "Auto solver")],
+      ["botHighlight", t("settingBlueAnimations", null, "Blue animations")],
+      ["audioBlock", t("settingAudioBlocking", null, "Audio blocking")],
+      [
+        "storyHighlight",
+        t("settingLessonsHighlighter", null, "Lessons highlighter"),
+      ],
+      ["legendaryBypass", t("settingLegendaryBypass", null, "Legendary bypass")],
     ];
 
     settings.forEach(([storageId, label]) => {
@@ -292,7 +310,7 @@ async function loadView(id, animate = true) {
     }
 
     const activateOnceBtn = document.createElement("button");
-    activateOnceBtn.textContent = "Instant 90 XP";
+    activateOnceBtn.textContent = t("xpInstant", null, "Instant 90 XP");
     activateOnceBtn.onclick = () => {
       clickTransition(activateOnceBtn);
       givePoints();
@@ -300,12 +318,18 @@ async function loadView(id, animate = true) {
 
     const xpFarmBtn = document.createElement("button");
     xpFarmBtn.id = `${modMenuId}Loop`;
-    xpFarmBtn.textContent = loopExploitEnabled ? "Stop loop" : "Start loop";
+    xpFarmBtn.textContent = loopExploitEnabled
+      ? t("xpStopLoop", null, "Stop loop")
+      : t("xpStartLoop", null, "Start loop");
     xpFarmBtn.setAttribute("running", loopExploitEnabled ? "true" : "false");
     if (loopExploitEnabled) {
       const loopCount = document.createElement("p");
       loopCount.id = `${modMenuId}LoopCount`;
-      loopCount.textContent = `[${loopNum}] ~${loopNum * 90} XP`;
+      loopCount.textContent = t(
+        "xpLoopCount",
+        [loopNum, loopNum * 90],
+        "[$1] ~$2 XP",
+      );
       xpFarmBtn.appendChild(loopCount);
     }
     xpFarmBtn.onclick = () => {
@@ -319,8 +343,8 @@ async function loadView(id, animate = true) {
     autoPathBtn.id = `${modMenuId}AutoPath`;
     autoPathBtn.setAttribute("running", data.autoPath ? "true" : "false");
     autoPathBtn.textContent = data.autoPath
-      ? "Stop auto-path"
-      : "Start auto-path";
+      ? t("pathStopAutoPath", null, "Stop auto-path")
+      : t("pathStartAutoPath", null, "Start auto-path");
 
     autoPathBtn.onclick = () => {
       const isRunning = autoPathBtn.getAttribute("running") !== "true";
@@ -332,8 +356,8 @@ async function loadView(id, animate = true) {
         isRunning ? { autoPath: true, loop: false } : { autoPath: false },
       );
       autoPathBtn.textContent = isRunning
-        ? "Stop auto-path"
-        : "Start auto-path";
+        ? t("pathStopAutoPath", null, "Stop auto-path")
+        : t("pathStartAutoPath", null, "Start auto-path");
     };
 
     elements.push(autoPathBtn);
@@ -343,8 +367,8 @@ async function loadView(id, animate = true) {
       lessonLoopBtn.id = `${modMenuId}LessonLoop`;
       lessonLoopBtn.setAttribute("running", data.loop ? "true" : "false");
       lessonLoopBtn.textContent = data.loop
-        ? "Stop lesson loop"
-        : "Start lesson loop";
+        ? t("pathStopLessonLoop", null, "Stop lesson loop")
+        : t("pathStartLessonLoop", null, "Start lesson loop");
 
       lessonLoopBtn.onclick = () => {
         const isRunning = lessonLoopBtn.getAttribute("running") !== "true";
@@ -356,8 +380,8 @@ async function loadView(id, animate = true) {
           isRunning ? { loop: true, autoPath: false } : { loop: false },
         );
         lessonLoopBtn.textContent = isRunning
-          ? "Stop lesson loop"
-          : "Start lesson loop";
+          ? t("pathStopLessonLoop", null, "Stop lesson loop")
+          : t("pathStartLessonLoop", null, "Start lesson loop");
       };
 
       elements.push(lessonLoopBtn);
@@ -365,14 +389,25 @@ async function loadView(id, animate = true) {
   } else {
     const info = document.createElement("p");
     info.id = `${modMenuId}ActivationInfo`;
-    info.textContent = `Unable to find Story ${id === "xp" ? "ID" : "URL"}. Please complete one story lesson first.`;
+    info.textContent =
+      id === "xp"
+        ? t(
+            "storyMissingId",
+            null,
+            "Unable to find Story ID. Please complete one story lesson first.",
+          )
+        : t(
+            "storyMissingUrl",
+            null,
+            "Unable to find Story URL. Please complete one story lesson first.",
+          );
     elements.push(info);
   }
 
   if (id !== "main") {
     const backBtn = document.createElement("button");
     backBtn.id = `${modMenuId}BackButton`;
-    backBtn.textContent = "Back";
+    backBtn.textContent = t("menuBack", null, "Back");
     backBtn.onclick = () => loadView("main", true);
     elements.push(backBtn);
   }

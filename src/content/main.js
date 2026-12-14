@@ -29,6 +29,21 @@ chrome.storage.local.get(defaultSettings, (data) => {
   });
 });
 
+chrome.storage.onChanged.addListener((changes) => {
+  ["audioBlock", "autoSolver", "botHighlight"].forEach((key) => {
+    if (changes[key] && typeof changes[key].newValue === "boolean") {
+      localStorage.setItem(key, changes[key].newValue.toString());
+    }
+  });
+
+  if (
+    changes.botHighlight?.newValue === false ||
+    changes.autoSolver?.newValue === false
+  ) {
+    window[Symbol.for("cerolingo.fx")]?.hideVisuals();
+  }
+});
+
 function cerolingoLog(tag, message, ...extra) {
   console.log(
     `%c Cerolingo · ${tag} %c ${message} `,

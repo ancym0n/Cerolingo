@@ -3,623 +3,56 @@ loadedLog("solver");
 let storySolverInterval = null;
 let isStoryStepRunning = false;
 
-const STORY_CURSOR_ID = "cerolingoVirtualCursor";
-const STORY_SOLVING_BAR_ID = "cerolingoSolvingBar";
-const STORY_CURSOR_IDLE_MS = 380;
-const STORY_SOLVING_IDLE_MS = 460;
-
+const getFx = () => window[Symbol.for("cerolingo.fx")];
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const storyJitter = (base, spread = 14) =>
   Math.max(10, Math.round(base + (Math.random() - 0.5) * spread));
-const isStoryFxEnabled = () => localStorage.getItem("botHighlight") !== "false";
-
-// Virtual cursor and overlay effects
-function storyEnsureSolvingBar() {
-  let bar = document.getElementById(STORY_SOLVING_BAR_ID);
-  if (!bar && document.body) {
-    bar = document.createElement("div");
-    bar.id = STORY_SOLVING_BAR_ID;
-    document.body.appendChild(bar);
-  }
-  return bar;
-}
-
-function storyMarkSolvingActive() {
-  if (!isStoryFxEnabled() || !document.body) return;
-  const now = Date.now();
-  document.body.dataset.cerolingoSolving = "true";
-  document.body.dataset.cerolingoSolvingAt = String(now);
-  const bar = storyEnsureSolvingBar();
-  if (bar) bar.classList.add("is-active");
-
-  setTimeout(() => {
-    if (!document.body) return;
-    const last = Number(document.body.dataset.cerolingoSolvingAt || 0);
-    if (Date.now() - last >= STORY_SOLVING_IDLE_MS - 15) {
-      delete document.body.dataset.cerolingoSolving;
-      const b = document.getElementById(STORY_SOLVING_BAR_ID);
-      if (b) b.classList.remove("is-active");
-    }
-  }, STORY_SOLVING_IDLE_MS);
-}
-
-function storyCreateSvgEl(tag, attrs = {}) {
-  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    el.setAttribute(k, String(v));
-  }
-  return el;
-}
-
-function storyEnsureVirtualCursor() {
-  let cursor = document.getElementById(STORY_CURSOR_ID);
-  if (cursor && cursor.dataset.v === "2") return cursor;
-  if (cursor) cursor.remove();
-  if (!document.body) return null;
-
-  cursor = document.createElement("div");
-  cursor.id = STORY_CURSOR_ID;
-  cursor.dataset.v = "2";
-  cursor.setAttribute("data-mode", "click");
-
-  const tilt = document.createElement("div");
-  tilt.className = "cerolingo-cursor-tilt";
-
-  const inner = document.createElement("div");
-  inner.className = "cerolingo-cursor-inner";
-
-  const halo = document.createElement("div");
-  halo.className = "cerolingo-cursor-halo";
-
-  const pointerD =
-    "M10.2 5.4 C7.0 3.8 4.1 6.7 5.5 9.9 L14.4 31.8 C15.7 35.0 20.1 35.1 21.7 32.1 L24.8 26.2 L31.6 24.1 C34.9 23.0 35.4 18.6 32.3 16.9 Z";
-  const svg = storyCreateSvgEl("svg", {
-    viewBox: "0 0 42 42",
-    width: 44,
-    height: 44,
-    class: "cerolingo-cursor-svg",
-  });
-  svg.appendChild(
-    storyCreateSvgEl("path", {
-      class: "cerolingo-cursor-shadow-path",
-      transform: "translate(0, 3.8)",
-      d: pointerD,
-    }),
-  );
-  svg.appendChild(
-    storyCreateSvgEl("path", {
-      class: "cerolingo-cursor-body-path",
-      d: pointerD,
-    }),
-  );
-  svg.appendChild(
-    storyCreateSvgEl("path", {
-      class: "cerolingo-cursor-shine-path",
-      d: "M12.6 10.6 L25.6 17.6",
-    }),
-  );
-
-  const badge = document.createElement("div");
-  badge.className = "cerolingo-cursor-badge";
-
-  const typingSpan = document.createElement("span");
-  typingSpan.className = "cerolingo-badge-typing";
-  for (let i = 0; i < 3; i++) {
-    const dot = document.createElement("i");
-    dot.className = "cerolingo-badge-dot";
-    typingSpan.appendChild(dot);
-  }
-
-  const micSpan = document.createElement("span");
-  micSpan.className = "cerolingo-badge-mic";
-  const micSvg = storyCreateSvgEl("svg", {
-    viewBox: "0 0 24 24",
-    class: "cerolingo-badge-icon",
-  });
-  micSvg.appendChild(
-    storyCreateSvgEl("rect", {
-      x: 9,
-      y: 3,
-      width: 6,
-      height: 11,
-      rx: 3,
-      fill: "#ffffff",
-    }),
-  );
-  micSvg.appendChild(
-    storyCreateSvgEl("path", {
-      d: "M5 11a7 7 0 0 0 14 0 M12 18v3",
-      fill: "none",
-      stroke: "#ffffff",
-      "stroke-width": 2.4,
-      "stroke-linecap": "round",
-    }),
-  );
-  micSvg.appendChild(
-    storyCreateSvgEl("path", {
-      d: "M4 4L20 20",
-      fill: "none",
-      stroke: "#fff2f2",
-      "stroke-width": 2.8,
-      "stroke-linecap": "round",
-    }),
-  );
-  micSpan.appendChild(micSvg);
-
-  const listenSpan = document.createElement("span");
-  listenSpan.className = "cerolingo-badge-listen";
-  for (let i = 0; i < 3; i++) {
-    const bar = document.createElement("i");
-    bar.className = "cerolingo-badge-bar";
-    listenSpan.appendChild(bar);
-  }
-
-  const matchSpan = document.createElement("span");
-  matchSpan.className = "cerolingo-badge-match";
-  const matchSvg = storyCreateSvgEl("svg", {
-    viewBox: "0 0 24 24",
-    class: "cerolingo-badge-icon",
-  });
-  matchSvg.appendChild(
-    storyCreateSvgEl("rect", {
-      x: 2.5,
-      y: 8,
-      width: 10.5,
-      height: 8,
-      rx: 4,
-      fill: "none",
-      stroke: "#ffffff",
-      "stroke-width": 2.7,
-    }),
-  );
-  matchSvg.appendChild(
-    storyCreateSvgEl("rect", {
-      x: 11,
-      y: 8,
-      width: 10.5,
-      height: 8,
-      rx: 4,
-      fill: "none",
-      stroke: "#7bffd0",
-      "stroke-width": 2.7,
-    }),
-  );
-  matchSpan.appendChild(matchSvg);
-
-  const confirmSpan = document.createElement("span");
-  confirmSpan.className = "cerolingo-badge-confirm";
-  const confirmSvg = storyCreateSvgEl("svg", {
-    viewBox: "0 0 24 24",
-    class: "cerolingo-badge-icon",
-  });
-  confirmSvg.appendChild(
-    storyCreateSvgEl("path", {
-      d: "M5 13l4.5 4.5L19 7.5",
-      fill: "none",
-      stroke: "#ffffff",
-      "stroke-width": 3,
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-    }),
-  );
-  confirmSpan.appendChild(confirmSvg);
-
-  badge.append(typingSpan, micSpan, listenSpan, matchSpan, confirmSpan);
-  inner.append(halo, svg, badge);
-  tilt.appendChild(inner);
-  cursor.appendChild(tilt);
-
-  const startX = Math.round(window.innerWidth * 0.5);
-  const startY = Math.round(window.innerHeight * 0.62);
-  cursor.dataset.x = String(startX);
-  cursor.dataset.y = String(startY);
-  cursor.style.transform = `translate3d(${startX}px, ${startY}px, 0)`;
-
-  document.body.appendChild(cursor);
-  return cursor;
-}
+const isStoryFxEnabled = () =>
+  getFx()?.isEnabled?.() ?? localStorage.getItem("botHighlight") !== "false";
 
 function hideStoryVisuals() {
-  const cursor = document.getElementById(STORY_CURSOR_ID);
-  if (cursor) {
-    cursor.classList.remove("is-visible", "is-pressing");
-    cursor.setAttribute("data-mode", "click");
-  }
-  const bar = document.getElementById(STORY_SOLVING_BAR_ID);
-  if (bar) {
-    bar.classList.remove("is-active");
-  }
-  if (document.body) {
-    delete document.body.dataset.cerolingoSolving;
-  }
-}
-
-function storySpawnMotionTrail(x1, y1, x2, y2, glideMs) {
-  if (!isStoryFxEnabled() || !document.body) return;
-  const steps = [0.28, 0.56, 0.8];
-  steps.forEach((t, idx) => {
-    setTimeout(() => {
-      if (!isStoryFxEnabled() || !document.body) return;
-      const dot = document.createElement("div");
-      dot.className = "cerolingo-fx-trail";
-      dot.style.left = `${Math.round(x1 + (x2 - x1) * t)}px`;
-      dot.style.top = `${Math.round(y1 + (y2 - y1) * t)}px`;
-      document.body.appendChild(dot);
-      const cleanup = () => dot.remove();
-      dot.addEventListener("animationend", cleanup, { once: true });
-      setTimeout(cleanup, 280);
-    }, Math.round(glideMs * t * 0.55) + idx * 14);
-  });
-}
-
-function storyMoveCursorTo(x, y, mode = "click") {
-  if (!isStoryFxEnabled()) return 0;
-  const cursor = storyEnsureVirtualCursor();
-  if (!cursor) return 0;
-
-  const prevX = Number(cursor.dataset.x ?? x);
-  const prevY = Number(cursor.dataset.y ?? y);
-  const dx = x - prevX;
-  const dy = y - prevY;
-  const dist = Math.hypot(dx, dy);
-  const wasVisible = cursor.classList.contains("is-visible");
-
-  cursor.setAttribute("data-mode", mode);
-
-  const glideMs = wasVisible
-    ? Math.round(Math.min(148, Math.max(66, dist * 0.19)))
-    : 82;
-
-  if (!wasVisible) {
-    const spawnX = Math.round(x + 34);
-    const spawnY = Math.round(y + 28);
-    cursor.style.transitionDuration = "0ms, 240ms";
-    cursor.style.transform = `translate3d(${spawnX}px, ${spawnY}px, 0)`;
-    void cursor.offsetWidth;
-  } else if (dist > 135) {
-    storySpawnMotionTrail(prevX, prevY, x, y, glideMs);
-  }
-
-  const tiltEl = cursor.querySelector(".cerolingo-cursor-tilt");
-  if (tiltEl) {
-    const tiltDeg = wasVisible
-      ? Math.max(-13, Math.min(13, dx * 0.032))
-      : -6;
-    tiltEl.style.setProperty("--cerolingo-tilt", `${tiltDeg.toFixed(1)}deg`);
-    setTimeout(() => {
-      if (tiltEl.isConnected) {
-        tiltEl.style.setProperty("--cerolingo-tilt", "0deg");
-      }
-    }, Math.max(45, glideMs - 8));
-  }
-
-  cursor.dataset.x = String(Math.round(x));
-  cursor.dataset.y = String(Math.round(y));
-  cursor.dataset.lastActiveAt = String(Date.now());
-
-  cursor.style.transitionDuration = `${glideMs}ms, 240ms`;
-  cursor.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-  cursor.classList.add("is-visible");
-
-  setTimeout(() => {
-    const live = document.getElementById(STORY_CURSOR_ID);
-    if (!live) return;
-    const last = Number(live.dataset.lastActiveAt || 0);
-    if (Date.now() - last >= STORY_CURSOR_IDLE_MS - 15) {
-      live.classList.remove("is-visible", "is-pressing");
-      live.setAttribute("data-mode", "click");
-    }
-  }, STORY_CURSOR_IDLE_MS);
-
-  return glideMs;
-}
-
-function storyPulseCursorPress() {
-  const cursor = document.getElementById(STORY_CURSOR_ID);
-  if (!cursor) return;
-  cursor.classList.remove("is-pressing");
-  void cursor.offsetWidth;
-  cursor.classList.add("is-pressing");
-  setTimeout(() => {
-    cursor.classList.remove("is-pressing");
-  }, 95);
-}
-
-function storySpawnClickBurst(x, y, mode = "click") {
-  if (!isStoryFxEnabled() || !document.body) return;
-  const burst = document.createElement("div");
-  burst.className = `cerolingo-fx-burst cerolingo-fx-burst-${mode}`;
-  burst.style.left = `${Math.round(x)}px`;
-  burst.style.top = `${Math.round(y)}px`;
-
-  const ring = document.createElement("div");
-  ring.className = "cerolingo-fx-burst-ring";
-  burst.appendChild(ring);
-
-  const baseAngle = Math.round((Math.random() - 0.5) * 24);
-  for (let i = 0; i < 6; i++) {
-    const spark = document.createElement("div");
-    spark.className = "cerolingo-fx-spark";
-    spark.style.setProperty("--spark-angle", `${baseAngle + i * 60}deg`);
-    burst.appendChild(spark);
-  }
-
-  document.body.appendChild(burst);
-  setTimeout(() => burst.remove(), 410);
+  getFx()?.hideVisuals?.();
 }
 
 function storySpawnMatchLink(el1, el2) {
-  if (!el1 || !el2 || !isStoryFxEnabled() || !document.body) return;
-  const r1 = el1.getBoundingClientRect();
-  const r2 = el2.getBoundingClientRect();
-  if (r1.width < 4 || r2.width < 4) return;
-
-  const x1 = r1.left + r1.width * 0.5;
-  const y1 = r1.top + r1.height * 0.5;
-  const x2 = r2.left + r2.width * 0.5;
-  const y2 = r2.top + r2.height * 0.5;
-  const dist = Math.hypot(x2 - x1, y2 - y1);
-  const mx = (x1 + x2) * 0.5;
-  const my = (y1 + y2) * 0.5 - Math.min(36, dist * 0.14);
-  const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-  const approxLen = Math.round(dist * 1.15) + 20;
-
-  const svg = storyCreateSvgEl("svg", { class: "cerolingo-fx-match-line" });
-  const outer = storyCreateSvgEl("path", { class: "cerolingo-fx-match-path", d });
-  outer.style.setProperty("--line-len", String(approxLen));
-  const core = storyCreateSvgEl("path", {
-    class: "cerolingo-fx-match-path-core",
-    d,
-  });
-  core.style.setProperty("--line-len", String(approxLen));
-
-  svg.append(outer, core);
-  document.body.appendChild(svg);
-  setTimeout(() => svg.remove(), 460);
-}
-
-function storySpawnKeycapPop(wrap, label, progress = 0.5) {
-  if (!wrap || !isStoryFxEnabled() || !document.body) return;
-  const rect = wrap.getBoundingClientRect();
-  if (rect.width < 8 || rect.height < 8) return;
-
-  const key = document.createElement("div");
-  key.className = "cerolingo-fx-keycap";
-  key.textContent = label === " " ? "␣" : String(label).slice(0, 2);
-
-  const x =
-    rect.left +
-    Math.min(rect.width - 18, Math.max(18, rect.width * (0.12 + progress * 0.72)));
-  const y = rect.top + 2;
-  const rot = Math.round((Math.random() - 0.5) * 14);
-  key.style.left = `${Math.round(x)}px`;
-  key.style.top = `${Math.round(y)}px`;
-  key.style.setProperty("--key-rot", `${rot}deg`);
-
-  document.body.appendChild(key);
-  const cleanup = () => key.remove();
-  key.addEventListener("animationend", cleanup, { once: true });
-  setTimeout(cleanup, 420);
-}
-
-function spawnStoryFxOverlay(el, mode = "click") {
-  if (!el || !isStoryFxEnabled() || !document.body) return;
-
-  const rect = el.getBoundingClientRect();
-  if (rect.width < 4 || rect.height < 4) return;
-
-  const computed = window.getComputedStyle(el);
-  const radius =
-    computed.borderRadius && computed.borderRadius !== "0px"
-      ? computed.borderRadius
-      : "14px";
-
-  const overlay = document.createElement("div");
-  overlay.className = `cerolingo-fx-overlay cerolingo-fx-${mode}`;
-  overlay.style.left = `${rect.left - 2}px`;
-  overlay.style.top = `${rect.top - 2}px`;
-  overlay.style.width = `${rect.width + 4}px`;
-  overlay.style.height = `${rect.height + 4}px`;
-  overlay.style.borderRadius = radius;
-
-  document.body.appendChild(overlay);
-  const cleanup = () => overlay.remove();
-  overlay.addEventListener("animationend", cleanup, { once: true });
-  setTimeout(cleanup, 390);
-}
-
-function storyApplyTransientPress(el) {
-  if (!el || !isStoryFxEnabled()) return;
-  el.classList.remove("cerolingo-btn-release");
-  el.classList.add("cerolingo-btn-press");
-  setTimeout(() => {
-    if (!el.isConnected) return;
-    el.classList.remove("cerolingo-btn-press");
-    el.classList.add("cerolingo-btn-release");
-    setTimeout(() => {
-      if (el.isConnected) el.classList.remove("cerolingo-btn-release");
-    }, 200);
-  }, 105);
-}
-
-async function storyEnsureInViewport(el) {
-  if (!el || !el.isConnected) return;
-  const rect = el.getBoundingClientRect();
-  if (rect.bottom < 8 || rect.top > window.innerHeight - 8) {
-    try {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      await storySleep(55);
-    } catch {}
-  }
+  getFx()?.spawnMatchLink?.(el1, el2);
 }
 
 async function storyClick(el, opts = {}) {
+  const fx = getFx();
+  if (fx?.click) {
+    return await fx.click(el, opts);
+  }
   if (
     !el ||
     !el.isConnected ||
     el.disabled ||
     el.getAttribute?.("aria-disabled") === "true"
   ) {
-    return false;
+    return opts.returnPin ? { clicked: false, pin: null } : false;
   }
-  const now = Date.now();
-  const minDebounce = opts.minDebounce ?? 120;
-  if (now - Number(el._cerolingoLastStoryClickAt || 0) < minDebounce) {
-    return false;
-  }
-  el._cerolingoLastStoryClickAt = now;
-
-  if (!isStoryFxEnabled()) {
-    el.click();
-    return true;
-  }
-
-  await storyEnsureInViewport(el);
-  if (
-    !el.isConnected ||
-    el.disabled ||
-    el.getAttribute?.("aria-disabled") === "true"
-  ) {
-    return false;
-  }
-
-  const mode = opts.mode || "click";
-  storyMarkSolvingActive();
-
-  const rect = el.getBoundingClientRect();
-  if (rect.width > 0 && rect.height > 0) {
-    const jx = (Math.random() - 0.5) * Math.min(8, rect.width * 0.22);
-    const jy = (Math.random() - 0.5) * Math.min(6, rect.height * 0.22);
-    const targetX = rect.left + rect.width * 0.5 + jx;
-    const targetY = rect.top + rect.height * 0.5 + jy;
-
-    const glideMs = storyMoveCursorTo(targetX, targetY, mode);
-    if (glideMs > 0) {
-      await storySleep(Math.max(36, glideMs - 14));
-    }
-
-    storyPulseCursorPress();
-    spawnStoryFxOverlay(el, mode);
-    storySpawnClickBurst(targetX, targetY, mode);
-    storyApplyTransientPress(el);
-    await storySleep(24);
-  }
-
-  if (
-    el.isConnected &&
-    !el.disabled &&
-    el.getAttribute?.("aria-disabled") !== "true"
-  ) {
-    el.click();
-  }
-  await storySleep(16);
-  return true;
+  el.click();
+  return opts.returnPin ? { clicked: true, pin: null } : true;
 }
 
-function storySetReactInputValue(el, value) {
+async function storyTypewriteInput(el, value) {
+  const fx = getFx();
+  if (fx?.typewriteInput) {
+    return await fx.typewriteInput(el, value);
+  }
+  if (!el || !value) return;
+  const str = String(value);
+  if (normText(el.value) === normText(str)) return;
+  el.focus();
   const proto =
     el instanceof HTMLTextAreaElement
       ? window.HTMLTextAreaElement.prototype
       : window.HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
-  if (setter) {
-    setter.call(el, value);
-  } else {
-    el.value = value;
-  }
+  if (setter) setter.call(el, str);
+  else el.value = str;
   el.dispatchEvent(new Event("input", { bubbles: true }));
   el.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-async function storyTypewriteInput(el, value) {
-  if (!el || !value) return;
-  const str = String(value);
-  if (normText(el.value) === normText(str)) return;
-
-  if (!isStoryFxEnabled()) {
-    el.focus();
-    storySetReactInputValue(el, str);
-    return;
-  }
-
-  await storyEnsureInViewport(el);
-  storyMarkSolvingActive();
-
-  const wrap = el.closest("label") || el;
-  const rect = wrap.getBoundingClientRect();
-  let halo = null;
-  if (rect.width > 0 && rect.height > 0) {
-    const tx = rect.left + Math.min(rect.width * 0.28, 72);
-    const ty = rect.top + rect.height * 0.5;
-    const glideMs = storyMoveCursorTo(tx, ty, "typing");
-    if (glideMs > 0) await storySleep(Math.max(30, glideMs - 12));
-    storyPulseCursorPress();
-    storySpawnClickBurst(tx, ty, "typing");
-
-    const parkX = Math.min(window.innerWidth - 70, rect.right - 22);
-    const parkY = Math.max(28, rect.top + rect.height * 0.45);
-    storyMoveCursorTo(parkX, parkY, "typing");
-
-    const computed = window.getComputedStyle(wrap);
-    const radius =
-      computed.borderRadius && computed.borderRadius !== "0px"
-        ? computed.borderRadius
-        : "12px";
-    halo = document.createElement("div");
-    halo.className = "cerolingo-fx-typing-halo";
-    halo.style.left = `${rect.left - 3}px`;
-    halo.style.top = `${rect.top - 3}px`;
-    halo.style.width = `${rect.width + 6}px`;
-    halo.style.height = `${rect.height + 6}px`;
-    halo.style.borderRadius = radius;
-    document.body.appendChild(halo);
-  }
-
-  el.classList.add("cerolingo-bot-typing");
-  if (wrap !== el) wrap.classList.add("cerolingo-bot-typing");
-  el.focus();
-
-  const totalSteps = Math.min(str.length, 12);
-  const stepSize = Math.max(1, Math.ceil(str.length / totalSteps));
-  const keycapInterval = Math.max(1, Math.ceil(totalSteps / 4));
-  let stepIdx = 0;
-
-  for (let i = stepSize; i < str.length; i += stepSize) {
-    if (!el.isConnected) break;
-    storyMarkSolvingActive();
-    storySetReactInputValue(el, str.slice(0, i));
-    if (stepIdx % keycapInterval === 0) {
-      storySpawnKeycapPop(wrap, str[i - 1], i / str.length);
-    }
-    stepIdx++;
-    await storySleep(storyJitter(16, 6));
-  }
-  if (el.isConnected) {
-    storySetReactInputValue(el, str);
-    storySpawnKeycapPop(wrap, str[str.length - 1], 0.95);
-  }
-  await storySleep(34);
-
-  if (el.isConnected) {
-    el.classList.add("cerolingo-bot-typing-out");
-    el.classList.remove("cerolingo-bot-typing");
-    setTimeout(() => {
-      if (el.isConnected) el.classList.remove("cerolingo-bot-typing-out");
-    }, 240);
-  }
-  if (wrap !== el && wrap.isConnected) {
-    wrap.classList.add("cerolingo-bot-typing-out");
-    wrap.classList.remove("cerolingo-bot-typing");
-    setTimeout(() => {
-      if (wrap.isConnected) wrap.classList.remove("cerolingo-bot-typing-out");
-    }, 240);
-  }
-  if (halo && halo.isConnected) {
-    halo.classList.add("is-exiting");
-    const cleanup = () => halo.remove();
-    halo.addEventListener("animationend", cleanup, { once: true });
-    setTimeout(cleanup, 260);
-  }
 }
 
 function stopStorySolver() {
@@ -1050,7 +483,7 @@ async function autoAnswerBot(url) {
   };
 
   const tryClickContinueSoon = async () => {
-    await storySleep(isStoryFxEnabled() ? 55 : 18);
+    await storySleep(isStoryFxEnabled() ? 155 : 18);
     const cont = document.querySelector(
       'button[data-test="stories-player-continue"]',
     );
@@ -1060,7 +493,11 @@ async function autoAnswerBot(url) {
       cont.getAttribute("aria-disabled") !== "true" &&
       isElementActiveInStory(cont)
     ) {
-      await storyClick(cont, { minDebounce: 85, mode: "confirm" });
+      await storyClick(cont, {
+        minDebounce: 85,
+        mode: "confirm",
+        clearSelection: true,
+      });
       return true;
     }
     return false;
@@ -1123,7 +560,11 @@ async function autoAnswerBot(url) {
         continueButton.getAttribute("aria-disabled") !== "true" &&
         isElementActiveInStory(continueButton)
       ) {
-        await storyClick(continueButton, { minDebounce: 95, mode: "confirm" });
+        await storyClick(continueButton, {
+          minDebounce: 95,
+          mode: "confirm",
+          clearSelection: true,
+        });
         return;
       }
 
@@ -1158,7 +599,7 @@ async function autoAnswerBot(url) {
           if (matched) {
             btn._cerolingoChoiceClickedAt = Date.now();
             clicked = true;
-            await storyClick(btn);
+            await storyClick(btn, { pin: true });
             if (singleSelect) break;
             await storySleep(isStoryFxEnabled() ? storyJitter(38, 12) : 14);
           }
@@ -1210,7 +651,7 @@ async function autoAnswerBot(url) {
             if (targetBtn) {
               targetBtn._cerolingoTapClickedAt = Date.now();
               clicked = true;
-              await storyClick(targetBtn);
+              await storyClick(targetBtn, { pin: true });
               await storySleep(isStoryFxEnabled() ? storyJitter(38, 12) : 14);
               if (scopedGF && scopedGF.correct.length === 1) break;
             }
@@ -1269,7 +710,7 @@ async function autoAnswerBot(url) {
               used.add(targetBtn);
               targetBtn._cerolingoTapClickedAt = Date.now();
               clicked = true;
-              await storyClick(targetBtn, { minDebounce: 80 });
+              await storyClick(targetBtn, { minDebounce: 80, pin: true });
               await storySleep(isStoryFxEnabled() ? storyJitter(38, 12) : 14);
             }
           }
@@ -1284,7 +725,7 @@ async function autoAnswerBot(url) {
             if (answerPTP.some((ans) => doesButtonMatchStoryAnswer(btn, ans))) {
               btn._cerolingoTapClickedAt = Date.now();
               clicked = true;
-              await storyClick(btn);
+              await storyClick(btn, { pin: true });
               break;
             }
           }
@@ -1324,10 +765,15 @@ async function autoAnswerBot(url) {
               matchedInPass.add(btn1);
               matchedInPass.add(btn2);
               matchedAny = true;
-              await storyClick(btn1, { minDebounce: 80, mode: "match" });
+              const firstClick = await storyClick(btn1, {
+                minDebounce: 80,
+                mode: "match",
+                returnPin: true,
+              });
               await storySleep(isStoryFxEnabled() ? storyJitter(44, 14) : 16);
               storySpawnMatchLink(btn1, btn2);
               await storyClick(btn2, { minDebounce: 80, mode: "match" });
+              firstClick?.pin?.release?.();
               await storySleep(isStoryFxEnabled() ? storyJitter(60, 14) : 18);
             }
           }
@@ -1377,7 +823,7 @@ async function autoAnswerBot(url) {
         endButton.getAttribute("aria-disabled") !== "true" &&
         isElementActiveInStory(endButton)
       ) {
-        await storyClick(endButton, { mode: "confirm" });
+        await storyClick(endButton, { mode: "confirm", clearSelection: true });
         return;
       }
 
