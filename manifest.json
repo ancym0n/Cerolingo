@@ -4,7 +4,7 @@
   "name": "__MSG_extName__",
   "author": "ancymon",
   "description": "__MSG_extDescription__",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "browser_specific_settings": {
     "gecko": {
       "id": "cerolingo@ancymon.dev",
