@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Cerolingo",
+  "default_locale": "en",
+  "name": "__MSG_extName__",
   "author": "ancymon",
-  "description": "Free, open-source Duolingo lesson automation and auto-solver extension",
-  "version": "3.2.0",
+  "description": "__MSG_extDescription__",
+  "version": "3.4.0",
   "browser_specific_settings": {
     "gecko": {
       "id": "cerolingo@ancymon.dev",
@@ -17,6 +18,8 @@
     {
       "matches": ["*://*.duolingo.com/*", "*://*.duolingo.cn/*"],
       "js": [
+        "src/i18n.js",
+        "src/content/fx-bridge.js",
         "src/content/main.js",
         "src/content/solver.js",
         "src/content/bypass.js",
@@ -28,7 +31,7 @@
     },
     {
       "matches": ["*://*.duolingo.com/*", "*://*.duolingo.cn/*"],
-      "js": ["src/content/challenges.js"],
+      "js": ["src/content/fx.js", "src/content/challenges.js"],
       "world": "MAIN"
     },
     {
