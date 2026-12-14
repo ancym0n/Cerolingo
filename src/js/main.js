@@ -2,9 +2,27 @@ const CHROME_EXTENSION_ID = "apgkphplddmjkoogmoijendkdjaaeiii";
 const FIREFOX_ADDON_SLUG = "cerolingo";
 const GITHUB_REPO = "ancym0n/Cerolingo";
 
-const STATS_CACHE_KEY = "cerolingo:stats-v2";
+const STATS_CACHE_KEY = "cerolingo:stats-v3";
 const STATS_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 3200;
+const STATS_SNAPSHOT_URL =
+  "https://raw.githubusercontent.com/ancym0n/Cerolingo/stats/stats.json";
+const STATS_FALLBACK_URL = "src/data/stats.json";
+
+let latestStatsState = {};
+let latestTimeZone = null;
+
+function tr(key, params = null, fallback = "") {
+  if (window.cerolingoI18n?.t) {
+    return window.cerolingoI18n.t(key, params, fallback);
+  }
+  if (!params) return fallback || key;
+  return (fallback || key).replace(/\{(\w+)\}/g, (_, name) =>
+    params[name] !== undefined && params[name] !== null
+      ? String(params[name])
+      : `{${name}}`,
+  );
+}
 
 function parseCount(raw) {
   if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
@@ -391,6 +409,51 @@ async function fetchFirefoxStats() {
   return { users, downloads, rating };
 }
 
+function normalizeSnapshot(raw) {
+  if (!raw || typeof raw !== "object") return {};
+
+  const chromeUsers = parseCount(raw.chrome?.users);
+  const chromeRating = parseRating(raw.chrome?.rating);
+  const firefoxUsers = parseCount(raw.firefox?.users);
+  const firefoxWeekly = parseCount(raw.firefox?.weeklyDownloads);
+  const firefoxRating = parseRating(raw.firefox?.rating);
+  const firefoxDownloads =
+    firefoxUsers !== null
+      ? Math.max(firefoxUsers + (firefoxWeekly || 0), firefoxUsers)
+      : firefoxWeekly;
+
+  return {
+    version: parseVersionTag(raw.version),
+    ghDownloads: parseCount(raw.github?.downloads),
+    ghStars: parseCount(raw.github?.stars),
+    chromeUsers,
+    chromeDownloads: chromeUsers,
+    chromeRating,
+    firefoxUsers,
+    firefoxDownloads,
+    firefoxRating,
+  };
+}
+
+async function fetchSnapshotStats() {
+  for (const url of [STATS_SNAPSHOT_URL, STATS_FALLBACK_URL]) {
+    try {
+      const data = await fetchJson(url, REQUEST_TIMEOUT_MS);
+      const parsed = normalizeSnapshot(data);
+      if (
+        parsed.chromeUsers !== null ||
+        parsed.firefoxUsers !== null ||
+        parsed.version !== null
+      ) {
+        return parsed;
+      }
+    } catch {
+      /* try next snapshot source */
+    }
+  }
+  return {};
+}
+
 function updateStatDividers() {
   const statsContainer = document.getElementById("stats");
   if (!statsContainer || statsContainer.hidden) return;
@@ -461,7 +524,11 @@ function buildPendingItems(state) {
   ) {
     pending.push({
       el: activeUsersEl,
-      text: `Users: ${totalActiveUsers.toLocaleString()}`,
+      text: tr(
+        "stats.users",
+        { count: totalActiveUsers.toLocaleString() },
+        "Users: {count}",
+      ),
     });
   }
 
@@ -474,7 +541,11 @@ function buildPendingItems(state) {
   ) {
     pending.push({
       el: totalDownloadsEl,
-      text: `Downloads: ${totalDownloads.toLocaleString()}`,
+      text: tr(
+        "stats.downloads",
+        { count: totalDownloads.toLocaleString() },
+        "Downloads: {count}",
+      ),
     });
   }
 
@@ -485,21 +556,33 @@ function buildPendingItems(state) {
   ) {
     pending.push({
       el: githubStarsEl,
-      text: `GitHub: ★ ${state.ghStars.toLocaleString()}`,
+      text: tr(
+        "stats.github",
+        { count: state.ghStars.toLocaleString() },
+        "GitHub: ★ {count}",
+      ),
     });
   }
 
   if (chromeRatingEl && typeof state.chromeRating === "number") {
     pending.push({
       el: chromeRatingEl,
-      text: `Chrome: ★ ${state.chromeRating.toFixed(1)}`,
+      text: tr(
+        "stats.chrome",
+        { rating: state.chromeRating.toFixed(1) },
+        "Chrome: ★ {rating}",
+      ),
     });
   }
 
   if (firefoxRatingEl && typeof state.firefoxRating === "number") {
     pending.push({
       el: firefoxRatingEl,
-      text: `Firefox: ★ ${state.firefoxRating.toFixed(1)}`,
+      text: tr(
+        "stats.firefox",
+        { rating: state.firefoxRating.toFixed(1) },
+        "Firefox: ★ {rating}",
+      ),
     });
   }
 
@@ -507,6 +590,7 @@ function buildPendingItems(state) {
 }
 
 function renderStatsBar(state, { isFinal = false } = {}) {
+  latestStatsState = state || latestStatsState;
   const statsContainer = document.getElementById("stats");
   if (!statsContainer || statsContainer.hidden) return;
 
@@ -633,12 +717,14 @@ async function loadAllStats() {
   }
 
   const refreshLive = async () => {
-    const [github, chrome, firefox] = await Promise.all([
+    const [snapshot, github, chrome, firefox] = await Promise.all([
+      fetchSnapshotStats(),
       fetchGitHubStats(),
       fetchChromeStats(),
       fetchFirefoxStats(),
     ]);
 
+    state = mergeStatsState(state, snapshot);
     state = mergeStatsState(state, {
       version: github.version,
       ghDownloads: github.downloads,
@@ -764,9 +850,14 @@ async function loadLastUpdated() {
     time.dateTime = iso;
     time.textContent = formatTimestamp(date, timeZone);
     dateEl.replaceChildren(time);
-    dateEl.title = `Time zone: ${timeZone}`;
+    latestTimeZone = timeZone;
+    dateEl.title = tr(
+      "privacy.timeZoneTitle",
+      { tz: timeZone },
+      "Time zone: {tz}",
+    );
   } else {
-    dateEl.textContent = "see history on GitHub";
+    dateEl.textContent = tr("privacy.seeHistory", null, "see history on GitHub");
   }
   wrapper.removeAttribute("aria-busy");
   dateEl.classList.add("is-ready");
@@ -874,7 +965,7 @@ async function hideLoader() {
 function setupScrollCue() {
   const cueWrap = document.getElementById("scroll-cue-wrap");
   const target =
-    document.getElementById("features") || document.getElementById("faq");
+    document.getElementById("why") || document.getElementById("faq");
   if (!cueWrap || !target) return;
 
   const update = () => {
@@ -888,6 +979,20 @@ function setupScrollCue() {
   update();
 }
 
+window.addEventListener("cerolingo:localechange", () => {
+  if (Object.keys(latestStatsState).length > 0) {
+    renderStatsBar(latestStatsState);
+  }
+  const dateEl = document.getElementById("last-updated-date");
+  if (dateEl && latestTimeZone) {
+    dateEl.title = tr(
+      "privacy.timeZoneTitle",
+      { tz: latestTimeZone },
+      "Time zone: {tz}",
+    );
+  }
+});
+
 document.addEventListener("DOMContentLoaded", () => {
   setLoaderProgress(0.12);
   setupScrollCue();
@@ -899,10 +1004,11 @@ document.addEventListener("DOMContentLoaded", () => {
     else window.addEventListener("load", resolve, { once: true });
   });
   const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
-  const stats = loadAllStats();
-  const lastUpdated = loadLastUpdated();
+  const i18nReady = window.cerolingoI18n?.ready || Promise.resolve();
+  const stats = i18nReady.then(() => loadAllStats());
+  const lastUpdated = i18nReady.then(() => loadLastUpdated());
 
-  const tasks = [pageLoaded, fontsReady];
+  const tasks = [pageLoaded, fontsReady, i18nReady];
   if (document.getElementById("stats")?.classList.contains("is-loading")) {
     tasks.push(stats);
   }
