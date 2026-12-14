@@ -10,6 +10,12 @@ Free, open-source browser extension for automating Duolingo lessons, stories, Du
 
 ![Banner](assets/banner.png)
 
+## Preview
+
+[![Cerolingo Demo](assets/demo-preview.webp)](https://ancymon.dev/Cerolingo/#demo)
+
+*[Watch the full 1080p60 demo with sound on ancymon.dev/Cerolingo →](https://ancymon.dev/Cerolingo/#demo)*
+
 ## Features
 
 - **Auto Solver**: Completes path lessons, stories, Duo Radio, and practice sessions (word banks, typing, match pairs, listening, and speaking skips).
