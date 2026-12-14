@@ -1,0 +1,33 @@
+# Cerolingo
+
+> Free, open-source (GPLv3) browser extension for automating Duolingo lessons, stories, Duo Radio, and XP progression. Zero paywalls and zero tracking.
+
+- Website: https://ancymon.dev/Cerolingo/
+- Chrome Web Store: https://chromewebstore.google.com/detail/cerolingo/apgkphplddmjkoogmoijendkdjaaeiii
+- Firefox Add-ons: https://addons.mozilla.org/firefox/addon/cerolingo/
+- GitHub: https://github.com/ancym0n/Cerolingo
+- Privacy Policy: https://ancymon.dev/Cerolingo/privacy
+- Author: [ancymon](https://ancymon.dev/)
+
+## Features
+
+- Auto Solver: Completes path lessons, stories, Duo Radio, and practice sessions directly inside Duolingo.
+- Auto-Path & Lesson Loop: Automatically advances along the learning path or repeats saved story lessons with loop protection.
+- XP Farming: Grants story XP from the in-page menu with a live counter.
+- Blue Animations & Audio Blocking: Optional visual click/type feedback and automatic skipping of spoken dialogue delays.
+- Lessons Highlighter & Legendary Bypass: Highlights lessons on the path and adds a legendary shortcut to level popovers.
+- In-Page Mod Menu: Draggable, minimizable overlay built into the Duolingo page on desktop and mobile.
+
+## Supported Platforms
+
+- Google Chrome and Chromium-based browsers (Brave, Edge, Opera, Vivaldi).
+- Mozilla Firefox on desktop and Firefox for Android (`duolingo.com` and `duolingo.cn`).
+
+## License & Privacy
+
+- Licensed under GPLv3 (`https://github.com/ancym0n/Cerolingo/blob/master/LICENSE`).
+- Requests only the `storage` permission (`chrome.storage.local`); collects or transmits zero personal data, credentials, or browsing history.
+
+## Related
+
+- Desktop bulk bot manager: [CerolingoBM](https://ancymon.dev/CerolingoBM/) ([llms.txt](https://ancymon.dev/CerolingoBM/llms.txt))
