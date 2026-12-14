@@ -292,9 +292,122 @@ async function fetchStoryData(url) {
   return response.json();
 }
 
+const CLOZE_STORY_TYPES = new Set([
+  "GAP_FILL",
+  "TAP_COMPLETE",
+  "FILL_IN_THE_BLANK",
+  "SELECT_WORDS",
+  "CLOZE",
+  "MULTIPLE_GAP_FILL",
+]);
+
 function extractOptionText(raw) {
   if (typeof raw === "string") return normText(raw);
   return normText(raw?.text ?? raw?.phrase ?? raw?.content?.text ?? "");
+}
+
+function extractClozeAnswers(element) {
+  const results = [];
+  const push = (val) => {
+    const txt = extractOptionText(val);
+    if (txt) results.push(txt);
+  };
+
+  if (Array.isArray(element.displayTokens)) {
+    for (const t of element.displayTokens) {
+      if (t && (t.isBlank || typeof t.damageStart === "number")) {
+        push(t);
+      }
+    }
+  }
+  if (Array.isArray(element.correctTokens)) {
+    element.correctTokens.forEach(push);
+  }
+  if (Array.isArray(element.hiddenTokens)) {
+    element.hiddenTokens.forEach(push);
+  }
+  if (Array.isArray(element.blanks)) {
+    element.blanks.forEach(push);
+  }
+  if (Array.isArray(element.transcriptParts)) {
+    for (const part of element.transcriptParts) {
+      if (part && (part.isBlank || part.selectable)) {
+        push(part);
+      }
+    }
+  }
+
+  const list = Array.isArray(element.choices)
+    ? element.choices
+    : Array.isArray(element.answers)
+      ? element.answers
+      : [];
+  if (Array.isArray(element.correctIndices)) {
+    element.correctIndices.forEach((i) => push(list[i]));
+  } else {
+    const idx =
+      typeof element.correctAnswerIndex === "number"
+        ? element.correctAnswerIndex
+        : element.correctIndex;
+    if (typeof idx === "number" && list[idx] !== undefined) {
+      push(list[idx]);
+    }
+  }
+
+  return Array.from(new Set(results));
+}
+
+function isHiddenInlineBlank(el, wordBank) {
+  if (!el || !el.isConnected || el.childElementCount > 0) return false;
+  if (wordBank && (el.closest('[data-test="word-bank"]') || el.contains(wordBank))) {
+    return false;
+  }
+  const txt = normText(el.innerText || el.textContent || "");
+  if (!txt || txt.length > 64) return false;
+
+  const style = window.getComputedStyle(el);
+  if (style.display === "none" || style.visibility === "hidden") {
+    return false;
+  }
+  const color = style.color || "";
+  const isTransparentText =
+    color === "transparent" ||
+    /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i.test(color) ||
+    parseFloat(style.opacity) === 0;
+  if (!isTransparentText) return false;
+
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+
+  let curr = el.parentElement;
+  while (curr && curr !== document.body) {
+    const ps = window.getComputedStyle(curr);
+    if (
+      ps.display === "none" ||
+      ps.visibility === "hidden" ||
+      parseFloat(ps.opacity) === 0
+    ) {
+      return false;
+    }
+    curr = curr.parentElement;
+  }
+  return true;
+}
+
+function getInlineBlankTargetWords(wordBank) {
+  if (!wordBank) return [];
+  const scope =
+    wordBank.closest('[data-test="stories-element"]') ||
+    wordBank.parentElement?.parentElement ||
+    document;
+  const words = [];
+  const candidates = scope.querySelectorAll("span, div, p");
+  for (const el of candidates) {
+    if (isHiddenInlineBlank(el, wordBank)) {
+      words.push(normText(el.innerText || el.textContent || ""));
+    }
+  }
+  return words.filter(Boolean);
 }
 
 function buildChoiceQuestions(questionList) {
@@ -304,7 +417,7 @@ function buildChoiceQuestions(questionList) {
       !element ||
       (element.type !== "MULTIPLE_CHOICE" &&
         element.type !== "SELECT_PHRASE" &&
-        element.type !== "GAP_FILL")
+        !CLOZE_STORY_TYPES.has(element.type))
     ) {
       continue;
     }
@@ -387,13 +500,28 @@ function buildAnswerSets(data) {
       item.type !== "HEADER",
   );
 
+  const collectClozeFromList = (list) => {
+    const out = [];
+    for (const q of list) {
+      if (q && CLOZE_STORY_TYPES.has(q.type)) {
+        out.push(...extractClozeAnswers(q));
+      }
+    }
+    return out;
+  };
+
   return {
     answerMP: getAnswers(questionList, "MULTIPLE_CHOICE", elements),
     answerSP: getAnswers(questionList, "SELECT_PHRASE", elements),
     answerPTP: getAnswers(questionList, "POINT_TO_PHRASE", elements),
     answerA: getAnswers(questionList, "ARRANGE", elements),
     answerM: getAnswers(questionList, "MATCH", elements),
-    answerGF: getAnswers(questionList, "GAP_FILL", elements),
+    answerGF: Array.from(
+      new Set([
+        ...getAnswers(questionList, "GAP_FILL", elements),
+        ...collectClozeFromList(questionList),
+      ]),
+    ),
     choiceQuestions: buildChoiceQuestions(questionList),
     freeformFallback: extractFreeformFallback(elements),
   };
@@ -463,8 +591,11 @@ async function autoAnswerBot(url) {
   let fetchAttempts = 0;
   let lastFetchAttemptAt = 0;
   let storySignature = "";
+  let storyPromptSig = "";
   let storyStallSince = 0;
+  let storyPromptSince = 0;
   let storyStallCount = 0;
+  let storyRecoveryCursor = 0;
   let storyLastRecoveryAt = 0;
 
   const hasAnyAnswers = () =>
@@ -530,7 +661,7 @@ async function autoAnswerBot(url) {
     return false;
   };
 
-  const getStorySignature = () => {
+  const getStorySignatureParts = () => {
     const cont = document.querySelector(
       'button[data-test="stories-player-continue"], button[data-test="stories-player-done"]',
     );
@@ -544,7 +675,12 @@ async function autoAnswerBot(url) {
       (b) => !b.disabled && b.getAttribute("aria-disabled") !== "true",
     ).length;
     const inputsLen = document.querySelectorAll("textarea:not(:disabled)").length;
-    return `${window.location.pathname}|${contState}|c${choicesLen}t${tapsLen}i${inputsLen}`;
+    const wordBankCount = document.querySelectorAll('[data-test="word-bank"]').length;
+    const storyElCount = document.querySelectorAll('[data-test="stories-element"]').length;
+    return {
+      full: `${window.location.pathname}|${contState}|c${choicesLen}t${tapsLen}i${inputsLen}`,
+      prompt: `${window.location.pathname}|${contState}|c${choicesLen}w${wordBankCount}s${storyElCount}i${inputsLen}`,
+    };
   };
 
   const runStoryStep = async () => {
@@ -569,7 +705,12 @@ async function autoAnswerBot(url) {
     storyStepStartedAt = Date.now();
     try {
       const now = Date.now();
-      const sig = getStorySignature();
+      const { full: sig, prompt: promptSig } = getStorySignatureParts();
+      if (promptSig !== storyPromptSig) {
+        storyPromptSig = promptSig;
+        storyPromptSince = now;
+        storyRecoveryCursor = 0;
+      }
       if (sig !== storySignature) {
         storySignature = sig;
         storyStallSince = now;
@@ -688,7 +829,41 @@ async function autoAnswerBot(url) {
         visibleTapButtons.length > 0 ? visibleTapButtons : allTapButtons;
 
       if (challengeButtons.length > 0) {
+        const tryInlineStoryBlanks = async () => {
+          const wordBank = Array.from(
+            document.querySelectorAll('[data-test="word-bank"]'),
+          ).find(isElementActiveInStory);
+          if (!wordBank) return false;
+
+          const blankWords = getInlineBlankTargetWords(wordBank);
+          if (blankWords.length === 0) return false;
+
+          let clicked = false;
+          for (const word of blankWords) {
+            const livePool = getTapTokenElements(wordBank).filter(
+              (btn) =>
+                !btn.disabled &&
+                btn.getAttribute("aria-disabled") !== "true" &&
+                isElementActiveInStory(btn) &&
+                Date.now() - (btn._cerolingoTapClickedAt || 0) >= 320,
+            );
+            const targetBtn = livePool.find((btn) =>
+              doesButtonMatchStoryAnswer(btn, word),
+            );
+            if (targetBtn) {
+              targetBtn._cerolingoTapClickedAt = Date.now();
+              clicked = true;
+              await storyClick(targetBtn, { minDebounce: 80, pin: true });
+              await storySleep(isStoryFxEnabled() ? storyJitter(45, 14) : 18);
+            }
+          }
+          return clicked;
+        };
+
         const tryGapFill = async () => {
+          if (await tryInlineStoryBlanks()) {
+            return true;
+          }
           const wordBank = document.querySelector('[data-test="word-bank"]');
           if (!wordBank || answerGF.length === 0) return false;
           const bankTokens = getTapTokenElements(wordBank).filter(
@@ -701,7 +876,7 @@ async function autoAnswerBot(url) {
 
           const scopedGF = pickBestChoiceQuestion(
             pool,
-            choiceQuestions.filter((q) => q.type === "GAP_FILL"),
+            choiceQuestions.filter((q) => CLOZE_STORY_TYPES.has(q.type)),
           );
           const targets = scopedGF ? scopedGF.correct : answerGF;
 
@@ -917,10 +1092,14 @@ async function autoAnswerBot(url) {
         }
       }
 
+      const inStall =
+        Date.now() - storyStallSince >= 2200 && storyStallCount >= 5;
+      const inPromptStall =
+        Date.now() - storyPromptSince >= 1800 && storyRecoveryCursor > 0;
+
       if (
-        Date.now() - storyStallSince >= 2200 &&
-        storyStallCount >= 5 &&
-        Date.now() - storyLastRecoveryAt >= 800
+        (inStall || inPromptStall) &&
+        Date.now() - storyLastRecoveryAt >= (inPromptStall ? 420 : 800)
       ) {
         storyLastRecoveryAt = Date.now();
         cerolingoLog("recovery", "Recovering stalled story step");
@@ -944,8 +1123,9 @@ async function autoAnswerBot(url) {
         if (visibleChoices.length > 0) {
           const fallbackChoice =
             visibleChoices.find((b) => !b._cerolingoChoiceClickedAt) ||
-            visibleChoices[storyStallCount % visibleChoices.length];
+            visibleChoices[storyRecoveryCursor % visibleChoices.length];
           if (fallbackChoice) {
+            storyRecoveryCursor++;
             fallbackChoice._cerolingoChoiceClickedAt = Date.now();
             await storyClick(fallbackChoice, { pin: true });
             await tryClickContinueSoon();
@@ -956,8 +1136,9 @@ async function autoAnswerBot(url) {
         if (challengeButtons.length > 0) {
           const untriedTap =
             challengeButtons.find((b) => !b._cerolingoTapClickedAt) ||
-            challengeButtons[0];
+            challengeButtons[storyRecoveryCursor % challengeButtons.length];
           if (untriedTap) {
+            storyRecoveryCursor++;
             untriedTap._cerolingoTapClickedAt = Date.now();
             await storyClick(untriedTap, { pin: true });
             await tryClickContinueSoon();

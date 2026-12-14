@@ -109,6 +109,12 @@
     "ARRANGE",
     "MATCH",
     "GAP_FILL",
+    "TAP_COMPLETE",
+    "FILL_IN_THE_BLANK",
+    "SELECT_WORDS",
+    "CLOZE",
+    "MULTIPLE_GAP_FILL",
+    "STORY_CHALLENGE",
     "FREEFORM_WRITING",
     "FREEFORM_WRITING_PROMPT",
     "FREEFORM_WRITING_EXAMPLE_RESPONSE",
@@ -121,43 +127,88 @@
     "DUO_POPUP",
   ]);
 
+  const CORE_STORY_TYPES = new Set([
+    "LINE",
+    "HEADER",
+    "MULTIPLE_CHOICE",
+    "SELECT_PHRASE",
+    "POINT_TO_PHRASE",
+    "ARRANGE",
+    "MATCH",
+    "GAP_FILL",
+    "TAP_COMPLETE",
+    "FILL_IN_THE_BLANK",
+    "SELECT_WORDS",
+    "CLOZE",
+    "MULTIPLE_GAP_FILL",
+    "STORY_CHALLENGE",
+    "FREEFORM_WRITING",
+  ]);
+
+  function getStoryElementsList(obj) {
+    if (!obj || typeof obj !== "object") return null;
+    if (Array.isArray(obj.elements) && obj.elements.length > 0) {
+      return obj.elements;
+    }
+    if (Array.isArray(obj.storyElements) && obj.storyElements.length > 0) {
+      return obj.storyElements;
+    }
+    return null;
+  }
+
   function isStoryApiUrl(url) {
     return (
       typeof url === "string" &&
       (url.startsWith("https://stories.duolingo.") ||
         url.startsWith("https://stories-edge.duolingo.") ||
-        url.includes("/api2/stories/")) &&
+        url.includes("/api2/stories/") ||
+        url.includes("/stories/")) &&
       !url.includes("/complete")
     );
   }
 
   function isStoryObj(obj) {
-    if (
-      !obj ||
-      typeof obj !== "object" ||
-      !Array.isArray(obj.elements) ||
-      obj.elements.length === 0
-    ) {
-      return false;
-    }
-    // Reject Duo Radio (type: "audio") and Guidebook tips (type: "verticalSpace"/"example")
-    const hasStoryType = obj.elements.some(
+    const els = getStoryElementsList(obj);
+    if (!els) return false;
+    const hasStoryType = els.some(
       (el) => el && typeof el.type === "string" && STORY_ELEMENT_TYPES.has(el.type),
     );
     if (!hasStoryType) return false;
-    const isNonStory = obj.elements.some(
+    const hasCoreStory = els.some(
+      (el) => el && typeof el.type === "string" && CORE_STORY_TYPES.has(el.type),
+    );
+    if (hasCoreStory) return true;
+    const isNonStory = els.some(
       (el) => el && (el.type === "audio" || el.type === "verticalSpace"),
     );
     return !isNonStory;
   }
 
-  function findStoryInObject(obj, depth = 3, seen = new Set()) {
+  function findStoryInObject(obj, depth = 6, seen = new Set()) {
     if (!obj || typeof obj !== "object" || seen.has(obj)) return null;
     if (isStoryObj(obj)) return obj;
     if (depth <= 0 || obj instanceof Node || obj instanceof Window) return null;
     seen.add(obj);
 
-    const directKeys = ["story", "storyData", "currentStory", "data", "value"];
+    if (Array.isArray(obj)) {
+      for (let i = 0; i < Math.min(obj.length, 40); i++) {
+        const found = findStoryInObject(obj[i], depth - 1, seen);
+        if (found) return found;
+      }
+      return null;
+    }
+
+    const directKeys = [
+      "story",
+      "storyData",
+      "currentStory",
+      "session",
+      "challenges",
+      "data",
+      "value",
+      "props",
+      "state",
+    ];
     for (const k of directKeys) {
       if (obj[k] && typeof obj[k] === "object") {
         const found = findStoryInObject(obj[k], depth - 1, seen);
@@ -178,7 +229,7 @@
     ]);
 
     const keys = Object.keys(obj);
-    for (let i = 0; i < Math.min(keys.length, 40); i++) {
+    for (let i = 0; i < Math.min(keys.length, 80); i++) {
       const k = keys[i];
       if (skipKeys.has(k) || k.startsWith("__react")) continue;
       let val;
@@ -203,10 +254,11 @@
   }
 
   function recordStoryCandidate(candidate, url) {
-    if (!isStoryObj(candidate)) return false;
+    const els = getStoryElementsList(candidate);
+    if (!els || !isStoryObj(candidate)) return false;
     document.documentElement?.setAttribute(
       "data-cerolingo-story-json",
-      JSON.stringify({ id: candidate.id, elements: candidate.elements }),
+      JSON.stringify({ id: candidate.id, elements: els }),
     );
     if (url && isStoryApiUrl(url)) {
       recordStoryUrl(url);
@@ -221,10 +273,15 @@
   }
 
   function recordStoryJson(text, url) {
-    if (typeof text !== "string" || !text.includes('"elements"')) return;
+    if (
+      typeof text !== "string" ||
+      (!text.includes('"elements"') && !text.includes('"storyElements"'))
+    ) {
+      return;
+    }
     try {
       const parsed = JSON.parse(text);
-      const candidate = findStoryInObject(parsed, 3);
+      const candidate = findStoryInObject(parsed, 6);
       if (candidate) {
         recordStoryCandidate(candidate, url);
       }
@@ -298,7 +355,7 @@
       if (!node || visited.has(node)) continue;
       visited.add(node);
 
-      const fromProps = findStoryInObject(node.memoizedProps, 3);
+      const fromProps = findStoryInObject(node.memoizedProps, 5);
       if (fromProps && recordStoryCandidate(fromProps)) return true;
 
       let s = node.memoizedState;
@@ -306,9 +363,9 @@
       while (s && hookSteps < 40) {
         hookSteps++;
         const ms = s.memoizedState ?? s;
-        const fromState = findStoryInObject(ms, 3);
+        const fromState = findStoryInObject(ms, 5);
         if (fromState && recordStoryCandidate(fromState)) return true;
-        const fromQueue = findStoryInObject(s.queue?.lastRenderedState, 3);
+        const fromQueue = findStoryInObject(s.queue?.lastRenderedState, 5);
         if (fromQueue && recordStoryCandidate(fromQueue)) return true;
         s = s.next;
       }
@@ -321,7 +378,7 @@
 
   function extractStoryFromFiber() {
     const storyDomEl = document.querySelector(
-      '[data-test="stories-element"], button[data-test="story-start"], button[data-test="stories-player-continue"], button[data-test="stories-player-done"], button[data-test="stories-choice"], img[src*="stories-cdn.duolingo.com"]',
+      '[data-test="stories-element"], button[data-test="story-start"], button[data-test="stories-player-continue"], button[data-test="stories-player-done"], button[data-test="stories-choice"], [data-test="word-bank"], img[src*="stories-cdn.duolingo.com"]',
     );
     if (!storyDomEl) return;
 
@@ -335,7 +392,7 @@
     if (elFiberKey) {
       let curr = storyDomEl[elFiberKey];
       while (curr) {
-        const fromProps = findStoryInObject(curr.memoizedProps, 3);
+        const fromProps = findStoryInObject(curr.memoizedProps, 5);
         if (fromProps && recordStoryCandidate(fromProps)) return;
 
         let s = curr.memoizedState;
@@ -343,9 +400,9 @@
         while (s && hookSteps < 40) {
           hookSteps++;
           const ms = s.memoizedState ?? s;
-          const fromState = findStoryInObject(ms, 3);
+          const fromState = findStoryInObject(ms, 5);
           if (fromState && recordStoryCandidate(fromState)) return;
-          const fromQueue = findStoryInObject(s.queue?.lastRenderedState, 3);
+          const fromQueue = findStoryInObject(s.queue?.lastRenderedState, 5);
           if (fromQueue && recordStoryCandidate(fromQueue)) return;
           s = s.next;
         }
