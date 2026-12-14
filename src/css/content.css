@@ -172,11 +172,11 @@
   color: var(--main-color);
   background: none;
   border: none;
-  border-radius: 0;
+  border-radius: 6px;
   box-shadow: none;
   line-height: 1.25rem;
-  padding: 0 0.65rem;
-  margin: 0;
+  padding: 0.1rem 0.65rem;
+  margin: -0.1rem 0;
   white-space: nowrap;
   -webkit-user-select: none;
   user-select: none;

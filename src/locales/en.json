@@ -5,6 +5,7 @@
     "privacyTitle": "Cerolingo - Privacy Policy"
   },
   "common": {
+    "skipToContent": "Skip to content",
     "loading": "Loading Cerolingo…",
     "latestReleaseAria": "Latest GitHub release",
     "backToHomeAria": "Back to home",
@@ -34,22 +35,32 @@
   },
   "why": {
     "title": "Free & Open Source",
-    "subtitleHtml": "All features stay unlocked under <i>GPLv3</i> with no paywalls, accounts, or closed code.",
-    "cerolingoTitle": "Cerolingo",
-    "cerolingoNote": "GPLv3 · Free",
-    "cerolingoPoints": [
-      "Every feature unlocked with zero paywalls",
-      "Full readable source code on GitHub",
-      "Only 1 permission (storage), zero tracking",
-      "Chrome, Chromium, Firefox & Android"
-    ],
-    "otherTitle": "Other Duolingo Solvers",
-    "otherNote": "Paid / Closed",
-    "otherPoints": [
-      "Auto-path, XP farm, or speed paywalled",
-      "Closed or obfuscated source code",
-      "Logins, license keys, or remote servers",
-      "Usually limited to desktop Chrome only"
+    "subtitleHtml": "All automation stays free under <i>GPLv3</i> with readable source code and no telemetry.",
+    "tableAria": "Cerolingo compared to typical Duolingo solvers",
+    "colFeature": "Capability",
+    "colCerolingo": "Cerolingo",
+    "colOther": "Typical solvers",
+    "rows": [
+      {
+        "label": "Features",
+        "cerolingo": "Every mode unlocked, zero paywalls",
+        "other": "Auto-Path or XP modes gated"
+      },
+      {
+        "label": "Source code",
+        "cerolingo": "Public GPLv3 repository",
+        "other": "Closed or obfuscated bundles"
+      },
+      {
+        "label": "Account & permissions",
+        "cerolingo": "Storage only, no login or keys",
+        "other": "Accounts, tokens, or external servers"
+      },
+      {
+        "label": "Platforms",
+        "cerolingo": "Chrome, Chromium, Firefox & Android",
+        "other": "Often desktop Chrome only"
+      }
     ]
   },
   "review": {
@@ -93,6 +104,7 @@
   },
   "disclaimer": "Cerolingo is an independent, unofficial open-source project and is not affiliated with or endorsed by Duolingo. Use at your own discretion.",
   "privacy": {
+    "skipToPolicy": "Skip to policy",
     "title": "Privacy Policy",
     "lastUpdated": "Last updated:",
     "timeZoneTitle": "Time zone: {tz}",

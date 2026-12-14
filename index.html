@@ -81,6 +81,9 @@
     </script>
   </head>
   <body>
+    <a class="skip-link" href="#content" data-i18n="common.skipToContent"
+      >Skip to content</a
+    >
     <div id="loader" role="status" aria-live="polite">
       <div class="loader-stage">
         <div class="loader-card">
@@ -105,7 +108,8 @@
             id="version"
             aria-label="Latest GitHub release"
             data-i18n-attr="aria-label:common.latestReleaseAria"
-          ></a>
+            >v3.4.1</a
+          >
         </section>
 
         <section id="content">
@@ -225,68 +229,114 @@
       </div>
     </div>
 
-    <section id="why">
+    <section id="why" data-reveal>
       <div class="section-head">
-        <h1 data-i18n="why.title">Free &amp; Open Source</h1>
+        <h2 class="section-heading" data-i18n="why.title">
+          Free &amp; Open Source
+        </h2>
         <p class="section-sub" data-i18n-html="why.subtitleHtml">
-          All features stay unlocked under <i>GPLv3</i> with no paywalls,
-          accounts, or closed code.
+          All automation stays free under <i>GPLv3</i> with readable source code
+          and no telemetry.
         </p>
       </div>
 
-      <div class="compare-grid">
-        <div class="compare-card is-cerolingo">
-          <div class="compare-head">
-            <div class="compare-brand">
-              <img src="src/img/cerolingo-logo.png" alt="" />
-              <h2 data-i18n="why.cerolingoTitle">Cerolingo</h2>
-            </div>
-            <span class="compare-note" data-i18n="why.cerolingoNote"
-              >GPLv3 &middot; Free</span
-            >
-          </div>
-          <ul class="toggle-list">
-            <li class="is-on" data-i18n="why.cerolingoPoints.0">
-              Every feature unlocked with zero paywalls
-            </li>
-            <li class="is-on" data-i18n="why.cerolingoPoints.1">
-              Full readable source code on GitHub
-            </li>
-            <li class="is-on" data-i18n="why.cerolingoPoints.2">
-              Only 1 permission (storage), zero tracking
-            </li>
-            <li class="is-on" data-i18n="why.cerolingoPoints.3">
-              Chrome, Chromium, Firefox &amp; Android
-            </li>
-          </ul>
-        </div>
-
-        <div class="compare-card is-other">
-          <div class="compare-head">
-            <h2 data-i18n="why.otherTitle">Other Duolingo Solvers</h2>
-            <span class="compare-note is-red" data-i18n="why.otherNote"
-              >Paid / Closed</span
-            >
-          </div>
-          <ul class="toggle-list">
-            <li class="is-off" data-i18n="why.otherPoints.0">
-              Auto-path, XP farm, or speed paywalled
-            </li>
-            <li class="is-off" data-i18n="why.otherPoints.1">
-              Closed or obfuscated source code
-            </li>
-            <li class="is-off" data-i18n="why.otherPoints.2">
-              Logins, license keys, or remote servers
-            </li>
-            <li class="is-off" data-i18n="why.otherPoints.3">
-              Usually limited to desktop Chrome only
-            </li>
-          </ul>
-        </div>
+      <div class="compare-panel">
+        <table
+          class="compare-table"
+          aria-label="Cerolingo compared to typical Duolingo solvers"
+          data-i18n-attr="aria-label:why.tableAria"
+        >
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="why.colFeature">Capability</th>
+              <th scope="col" class="col-cerolingo">
+                <span class="compare-brand">
+                  <img src="src/img/cerolingo-logo.png" alt="" />
+                  <span data-i18n="why.colCerolingo">Cerolingo</span>
+                </span>
+              </th>
+              <th scope="col" class="col-other" data-i18n="why.colOther">
+                Typical solvers
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" data-i18n="why.rows.0.label">Features</th>
+              <td
+                class="cell-cerolingo"
+                data-col-label="Cerolingo"
+                data-i18n="why.rows.0.cerolingo"
+              >
+                Every mode unlocked, zero paywalls
+              </td>
+              <td
+                class="cell-other"
+                data-col-label="Typical solvers"
+                data-i18n="why.rows.0.other"
+              >
+                Auto-Path or XP modes gated
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" data-i18n="why.rows.1.label">Source code</th>
+              <td
+                class="cell-cerolingo"
+                data-col-label="Cerolingo"
+                data-i18n="why.rows.1.cerolingo"
+              >
+                Public GPLv3 repository
+              </td>
+              <td
+                class="cell-other"
+                data-col-label="Typical solvers"
+                data-i18n="why.rows.1.other"
+              >
+                Closed or obfuscated bundles
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" data-i18n="why.rows.2.label">
+                Account &amp; permissions
+              </th>
+              <td
+                class="cell-cerolingo"
+                data-col-label="Cerolingo"
+                data-i18n="why.rows.2.cerolingo"
+              >
+                Storage only, no login or keys
+              </td>
+              <td
+                class="cell-other"
+                data-col-label="Typical solvers"
+                data-i18n="why.rows.2.other"
+              >
+                Accounts, tokens, or external servers
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" data-i18n="why.rows.3.label">Platforms</th>
+              <td
+                class="cell-cerolingo"
+                data-col-label="Cerolingo"
+                data-i18n="why.rows.3.cerolingo"
+              >
+                Chrome, Chromium, Firefox &amp; Android
+              </td>
+              <td
+                class="cell-other"
+                data-col-label="Typical solvers"
+                data-i18n="why.rows.3.other"
+              >
+                Often desktop Chrome only
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <section id="review">
+    <section id="review" data-reveal>
       <div class="review-panel">
         <h2 data-i18n="review.title">Enjoying Cerolingo?</h2>
         <p data-i18n="review.body">
@@ -313,9 +363,9 @@
     </section>
 
     <section id="faq">
-      <h1 data-i18n="faq.title">FAQ</h1>
+      <h2 class="section-heading" data-reveal data-i18n="faq.title">FAQ</h2>
 
-      <div>
+      <div data-reveal>
         <h2 data-i18n="faq.items.0.q">1. What is your Privacy Policy?</h2>
         <p data-i18n-html="faq.items.0.aHtml">
           Cerolingo respects your privacy. The extension does not collect,
@@ -327,7 +377,7 @@
         <a href="privacy" data-i18n="faq.viewPrivacy">View Privacy Policy</a>
       </div>
 
-      <div>
+      <div data-reveal>
         <h2 data-i18n="faq.items.1.q">
           2. Is Cerolingo really free and open source?
         </h2>
@@ -339,7 +389,7 @@
         </p>
       </div>
 
-      <div>
+      <div data-reveal>
         <h2 data-i18n="faq.items.2.q">3. What is Cerolingo?</h2>
         <p data-i18n-html="faq.items.2.aHtml">
           Cerolingo is a browser extension built to automate lessons, stories,
@@ -348,7 +398,7 @@
         </p>
       </div>
 
-      <div>
+      <div data-reveal>
         <h2 data-i18n="faq.items.3.q">4. What are its main features?</h2>
         <p data-i18n-html="faq.items.3.aHtml">
           Cerolingo includes an <strong>Auto Solver</strong> for standard
@@ -362,7 +412,7 @@
         </p>
       </div>
 
-      <div>
+      <div data-reveal>
         <h2 data-i18n="faq.items.4.q">5. How do I use the Mod Menu?</h2>
         <p data-i18n-html="faq.items.4.aHtml">
           The Mod Menu appears directly on the Duolingo page so you can switch
@@ -372,7 +422,7 @@
         </p>
       </div>
 
-      <div>
+      <div data-reveal>
         <h2 data-i18n="faq.items.5.q">6. Which platforms are supported?</h2>
         <p data-i18n-html="faq.items.5.aHtml">
           Cerolingo works on Google Chrome, other Chromium-based browsers
@@ -383,7 +433,7 @@
       </div>
     </section>
 
-    <section id="promo">
+    <section id="promo" data-reveal>
       <div>
         <h2 data-i18n="promo.title">
           Need bulk accounts or desktop automation?

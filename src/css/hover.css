@@ -1,16 +1,80 @@
-a:hover {
-  background-color: #889eff;
-  transform: translateY(-2px);
-  box-shadow: 0 calc(0.42rem + 2px) 0 0 var(--dark-main-color);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    background-color: #889eff;
+    transform: translateY(-2px);
+    box-shadow: 0 calc(0.42rem + 2px) 0 0 var(--dark-main-color);
+    color: #ffffff;
+  }
+
+  a.stat-item:hover {
+    background: none;
+    box-shadow: none;
+    transform: none;
+    color: var(--title-color);
+    text-decoration: underline;
+  }
+
+  #banner-logo:hover {
+    background: none;
+    box-shadow: none;
+    transform: scale(1.02);
+  }
+
+  #version:hover {
+    background: rgba(123, 147, 255, 0.14);
+    box-shadow: none;
+    transform: translateY(-1px);
+    color: var(--title-color);
+  }
+
+  #scroll-cue:hover {
+    background-color: #1f323b;
+    color: var(--title-color);
+    transform: none;
+    translate: 0 -2px;
+    box-shadow: 0 calc(0.34rem + 2px) 0 0 var(--dark-main-color);
+  }
+
+  #credit a:hover,
+  #last-updated-date:hover {
+    background: none;
+    box-shadow: none;
+    transform: none;
+    color: var(--title-color);
+    opacity: 1;
+    text-decoration: underline;
+  }
+
+  a.btn-secondary:hover,
+  .review-actions a:hover {
+    background-color: #2e3f7d;
+    border-color: #a9bcff;
+    color: #ffffff;
+  }
+
+  #content a.review-chip:hover {
+    background-color: #1f323b;
+    color: var(--title-color);
+    transform: translateY(-2px);
+    box-shadow: 0 calc(0.26rem + 2px) 0 0 var(--dark-main-color);
+  }
 }
 
+/* Tactile press states across desktop and touch */
 a:active {
   transform: translateY(3px);
   box-shadow: 0 0.16rem 0 0 var(--dark-main-color);
 }
 
-a.stat-item:hover,
+a.btn-secondary:active,
+.review-actions a:active {
+  background-color: #212e5c;
+  border-color: #8fa4ff;
+  color: var(--title-color);
+  transform: translateY(3px);
+  box-shadow: 0 0.16rem 0 0 var(--dark-main-color);
+}
+
 a.stat-item:active {
   background: none;
   box-shadow: none;
@@ -19,37 +83,36 @@ a.stat-item:active {
   text-decoration: underline;
 }
 
-#banner-logo:hover,
 #banner-logo:active {
   background: none;
   box-shadow: none;
-  transform: scale(1.02);
+  transform: scale(0.99);
 }
 
-#version:hover,
 #version:active {
-  background: none;
+  background: rgba(123, 147, 255, 0.22);
   box-shadow: none;
-  transform: translateY(-1px);
+  transform: translateY(1px);
   color: var(--title-color);
-}
-
-#scroll-cue:hover {
-  background-color: #1f323b;
-  color: var(--title-color);
-  transform: none;
-  translate: 0 -2px;
-  box-shadow: 0 calc(0.34rem + 2px) 0 0 var(--dark-main-color);
 }
 
 #scroll-cue:active {
+  background-color: #1a2a32;
+  color: var(--title-color);
   transform: none;
   translate: 0 2px;
   box-shadow: 0 0.14rem 0 0 var(--dark-main-color);
 }
 
-#credit a:hover,
-#credit a:active {
+#content a.review-chip:active {
+  background-color: #1a2a32;
+  color: var(--title-color);
+  transform: translateY(2px);
+  box-shadow: 0 0.12rem 0 0 var(--dark-main-color);
+}
+
+#credit a:active,
+#last-updated-date:active {
   background: none;
   box-shadow: none;
   transform: none;
@@ -58,35 +121,77 @@ a.stat-item:active {
   text-decoration: underline;
 }
 
-#faq > div:hover,
-#promo > div:hover,
-#privacy > div:hover,
-.review-panel:hover,
-.compare-card.is-cerolingo:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 calc(0.38rem + 2px) 0 0 var(--dark-main-color);
+/* Crisp keyboard focus rings for every interactive element */
+a:focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow:
+    0 0.42rem 0 0 var(--dark-main-color),
+    0 0 0 6px var(--focus-glow);
 }
 
-.compare-card.is-other:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 calc(0.38rem + 2px) 0 0 #c95353;
-}
-
-a.btn-secondary:hover,
-.review-actions a:hover {
+a.btn-secondary:focus-visible,
+.review-actions a:focus-visible {
   background-color: #2e3f7d;
-  border-color: #a9bcff;
+  border-color: var(--focus-ring);
   color: #ffffff;
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 3px;
+  box-shadow:
+    0 0.42rem 0 0 var(--dark-main-color),
+    0 0 0 6px var(--focus-glow);
 }
 
-#content a.review-chip:hover {
+#content a.review-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-color: var(--main-color);
+  background-color: rgba(104, 119, 254, 0.24);
+  color: var(--title-color);
+  box-shadow:
+    0 0.26rem 0 0 var(--dark-main-color),
+    0 0 0 5px var(--focus-glow);
+}
+
+a.stat-item:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  background-color: rgba(123, 147, 255, 0.18);
+  box-shadow: none;
+  color: var(--title-color);
+}
+
+#banner-logo:focus-visible {
+  background: none;
+  box-shadow: none;
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 5px;
+}
+
+#version:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  background-color: rgba(123, 147, 255, 0.18);
+  box-shadow: none;
+  color: var(--title-color);
+}
+
+#scroll-cue:focus-visible {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 3px;
   background-color: #1f323b;
   color: var(--title-color);
-  transform: translateY(-2px);
-  box-shadow: 0 calc(0.26rem + 2px) 0 0 var(--dark-main-color);
+  box-shadow:
+    0 0.34rem 0 0 var(--dark-main-color),
+    0 0 0 6px var(--focus-glow);
 }
 
-#content a.review-chip:active {
-  transform: translateY(2px);
-  box-shadow: 0 0.12rem 0 0 var(--dark-main-color);
+#credit a:focus-visible,
+#last-updated-date:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  background-color: rgba(123, 147, 255, 0.18);
+  box-shadow: none;
+  color: var(--title-color);
+  opacity: 1;
 }

@@ -962,6 +962,45 @@ async function hideLoader() {
   loader.remove();
 }
 
+function setupScrollReveal() {
+  const targets = Array.from(document.querySelectorAll("[data-reveal]"));
+  if (targets.length === 0) return;
+
+  const reduced = window.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  )?.matches;
+  if (reduced || typeof IntersectionObserver !== "function") {
+    targets.forEach((el) => el.classList.add("is-revealed"));
+    return;
+  }
+
+  document.documentElement.classList.add("has-reveal");
+  const revealNow = (el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.top < window.innerHeight * 0.96;
+  };
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      }
+    },
+    { threshold: 0.06, rootMargin: "0px 0px -24px 0px" },
+  );
+
+  for (const el of targets) {
+    if (revealNow(el)) {
+      el.classList.add("is-revealed");
+    } else {
+      observer.observe(el);
+    }
+  }
+}
+
 function setupScrollCue() {
   const cueWrap = document.getElementById("scroll-cue-wrap");
   const target =
@@ -995,6 +1034,7 @@ window.addEventListener("cerolingo:localechange", () => {
 
 document.addEventListener("DOMContentLoaded", () => {
   setLoaderProgress(0.12);
+  setupScrollReveal();
   setupScrollCue();
   updateStatDividers();
   window.addEventListener("resize", updateStatDividers, { passive: true });
