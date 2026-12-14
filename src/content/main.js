@@ -118,7 +118,13 @@ function isLessonUrl(href) {
     pathname.startsWith("/practice/") ||
     pathname.includes("/mistakes-review") ||
     pathname.includes("/skill/") ||
-    pathname.includes("/alphabets")
+    pathname.includes("/alphabets") ||
+    (pathname.includes("/review") &&
+      Boolean(
+        document.querySelector(
+          '[data-test^="challenge "], [data-test="challenge"], [data-test="player-next"], [data-test="player-skip"]',
+        ),
+      ))
   );
 }
 
@@ -233,6 +239,10 @@ function findStoryJsonUrl() {
 const OVERLAY_DISMISS_DATA_TESTS = [
   "#onetrust-accept-btn-handler",
   '[data-test="plus-no-thanks"]',
+  '[data-test="xp-boost-no-thanks"]',
+  '[data-test="super-upsell-no-thanks"]',
+  '[data-test="legendary-upsell-no-thanks"]',
+  '[data-test="review-lesson-no-thanks"]',
   '[data-test="notification-drawer-no-thanks-button"]',
   '[data-test="practice-reminder-no-thanks"]',
   '[data-test="streak-freeze-no-thanks"]',

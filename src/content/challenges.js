@@ -14,6 +14,24 @@
   cLog("challenges.js", "loaded");
 
   let isSolvingChallenge = false;
+  let solvingStartedAt = 0;
+  const MAX_SOLVE_LOCK_MS = 10000;
+  let lastSignature = "";
+  let stallSince = 0;
+  let stallCount = 0;
+  let lastRecoveryAt = 0;
+
+  function withTimeout(promise, ms, fallback = false) {
+    let timer = null;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+  }
 
   const getFx = () => window[Symbol.for("cerolingo.fx")];
 
@@ -543,7 +561,15 @@
     '[data-test="player-next"]',
     '[data-test="secondary-continue-button"]',
     '[data-test="quests-continue-button"]',
+    '[data-test="session-complete-continue"]',
+    '[data-test="practice-complete-continue"]',
+    '[data-test="streak-continue-button"]',
+    '[data-test="continue-button"]',
     '[data-test="plus-no-thanks"]',
+    '[data-test="xp-boost-no-thanks"]',
+    '[data-test="review-lesson-no-thanks"]',
+    '[data-test="legendary-upsell-no-thanks"]',
+    '[data-test="super-upsell-no-thanks"]',
     '[data-test="notification-drawer-no-thanks-button"]',
     '[data-test="practice-reminder-no-thanks"]',
     '[data-test="streak-freeze-no-thanks"]',
@@ -557,17 +583,33 @@
     "continuar",
     "continuer",
     "avanti",
+    "continua",
+    "suivant",
+    "next",
+    "done",
+    "finish",
+    "skip",
     "let's go",
     "claim",
     "claim xp",
     "got it",
     "no thanks",
+    "no, thanks",
+    "skip for now",
     "nie, dziękuję",
     "maybe later",
     "może później",
     "not now",
     "nie teraz",
     "i'll do it later",
+    "pomiń",
+    "gotowe",
+    "zakończ",
+    "odbierz",
+    "odbierz xp",
+    "fertig",
+    "überspringen",
+    "terminar",
   ]);
 
   function findNextButton(hasActiveChallenge = false) {
@@ -782,20 +824,25 @@
   }
 
   // Challenge solvers
+  const SKIP_AUDIO_OR_SPEAK_REGEX =
+    /can.?t speak|can.?t listen|nie mog[eę].*m[oó]wi|nie mog[eę].*s[łl]ucha|kann.*sprechen|kann.*h[oö]ren|no puedo hablar|no puedo escuchar|ne peux pas parler|ne peux pas [eé]couter|non posso parlare|non posso ascoltare|n[aã]o posso falar|n[aã]o posso ouvir|kan niet spreken|kan niet luisteren|не могу говорить|не могу слушать|konuşamıyorum|dinleyemiyorum|話せません|聞けません|말할 수 없|들을 수 없|现在无法说|现在无法听/i;
+
+  function findSkipControlButton() {
+    const skipBtn = document.querySelector('[data-test="player-skip"]');
+    if (isButtonEnabled(skipBtn)) return skipBtn;
+    return (
+      Array.from(document.querySelectorAll("button")).find(
+        (b) =>
+          isButtonEnabled(b) &&
+          !b.closest("#cerolingoModMenu") &&
+          SKIP_AUDIO_OR_SPEAK_REGEX.test(b.innerText || b.textContent || ""),
+      ) || null
+    );
+  }
+
   async function solveSpeak(ch, scope) {
     const chType = getChallengeType(ch);
-    const speakSkipRegex =
-      /can.?t speak|nie mog[eę].*m[oó]wi|kann.*sprechen|no puedo hablar|ne peux pas parler/i;
-    let skipBtn = document.querySelector('[data-test="player-skip"]');
-    if (!isButtonEnabled(skipBtn)) {
-      skipBtn =
-        Array.from(document.querySelectorAll("button")).find(
-          (b) =>
-            isButtonEnabled(b) &&
-            !b.closest("#cerolingoModMenu") &&
-            speakSkipRegex.test(b.innerText || b.textContent || ""),
-        ) || null;
-    }
+    const skipBtn = findSkipControlButton();
     if (!isButtonEnabled(skipBtn)) return false;
 
     const isSpeakChallenge =
@@ -811,7 +858,7 @@
           '[data-test*="challenge-speak"], [data-test*="challenge-listenSpeak"], [data-test="challenge-speak-button"]',
         ),
       ) ||
-      speakSkipRegex.test(skipBtn.innerText || skipBtn.textContent || "");
+      SKIP_AUDIO_OR_SPEAK_REGEX.test(skipBtn.innerText || skipBtn.textContent || "");
 
     if (!isSpeakChallenge) return false;
 
@@ -822,9 +869,13 @@
     return true;
   }
 
-  async function solveCharacterTrace(ch) {
+  async function solveCharacterTrace(ch, scope) {
     const chType = getChallengeType(ch);
-    if (chType !== "characterTrace") return false;
+    const isTraceDom = Boolean(
+      scope?.querySelector?.('[data-test*="challenge-characterTrace"], canvas') ||
+        document.querySelector('[data-test*="challenge-characterTrace"]'),
+    );
+    if (chType !== "characterTrace" && !isTraceDom) return false;
     const skipBtn = document.querySelector('[data-test="player-skip"]');
     if (isButtonEnabled(skipBtn)) {
       await botClick(skipBtn);
@@ -977,9 +1028,20 @@
     if (typeof ch.solutionTranslation === "string") {
       candidateAnswers.push(ch.solutionTranslation);
     }
+    if (typeof ch.answer === "string") candidateAnswers.push(ch.answer);
+    if (typeof ch.correctAnswer === "string") {
+      candidateAnswers.push(ch.correctAnswer);
+    }
+    if (typeof ch.prompt === "string") candidateAnswers.push(ch.prompt);
+    if (Array.isArray(ch.correctTokens) && ch.correctTokens.length > 0) {
+      candidateAnswers.push(ch.correctTokens.join(" "));
+    }
     if (Array.isArray(ch.choices) && typeof ch.correctIndex === "number") {
       const raw = ch.choices[ch.correctIndex];
-      const txt = typeof raw === "string" ? raw : raw?.text || raw?.phrase;
+      const txt =
+        typeof raw === "string"
+          ? raw
+          : raw?.text || raw?.phrase || raw?.character || raw?.tts;
       if (txt) candidateAnswers.push(txt);
     }
 
@@ -1235,20 +1297,27 @@
 
     const bank = scope.querySelector('[data-test="word-bank"]');
     if (bank) {
+      let tappedFromTokens = false;
       if (Array.isArray(ch.correctTokens) && ch.correctTokens.length > 0) {
-        if (await tapWordSequence(scope, ch.correctTokens, 36)) {
+        tappedFromTokens = await tapWordSequence(scope, ch.correctTokens, 36);
+        if (
+          tappedFromTokens &&
+          isButtonEnabled(document.querySelector('[data-test="player-next"]'))
+        ) {
           return true;
         }
       }
-      const fallbackSol =
-        ch.bestSolution ||
-        (Array.isArray(ch.correctSolutions) && ch.correctSolutions[0]) ||
-        ch.solutionTranslation;
-      if (fallbackSol) {
+      const fallbackSolutions = [
+        ch.bestSolution,
+        ...(Array.isArray(ch.correctSolutions) ? ch.correctSolutions : []),
+        ch.solutionTranslation,
+      ].filter((s) => typeof s === "string" && s.trim().length > 0);
+      for (const fallbackSol of fallbackSolutions) {
         if (await tapSolutionGreedyFromBank(scope, fallbackSol)) {
           return true;
         }
       }
+      if (tappedFromTokens) return true;
     }
 
     const solution =
@@ -1304,15 +1373,6 @@
 
   async function solveListenMatch(ch, scope) {
     if (scope.querySelector('[data-test="word-bank"]')) return false;
-    const chType = getChallengeType(ch);
-    // Handle pure text boards in one pass
-    if (
-      (chType === "match" || chType === "characterMatch" || chType === "extendedMatch") &&
-      Array.isArray(ch?.pairs) &&
-      ch.pairs.length > 0
-    ) {
-      return false;
-    }
 
     const now = Date.now();
     const allButtons = Array.from(
@@ -1347,15 +1407,17 @@
         const t = Date.now();
         pairBtns[0]._cerolingoMatchedAt = t;
         pairBtns[1]._cerolingoMatchedAt = t;
-        matched = true;
         const firstClick = await botClick(pairBtns[0], {
           minDebounce: 80,
           mode: "match",
           returnPin: true,
         });
         await sleep(isFxEnabled() ? jitter(44, 14) : 16);
-        spawnMatchLink(pairBtns[0], pairBtns[1]);
-        await botClick(pairBtns[1], { minDebounce: 80, mode: "match" });
+        if (firstClick?.clicked && isButtonEnabled(pairBtns[1])) {
+          matched = true;
+          spawnMatchLink(pairBtns[0], pairBtns[1]);
+          await botClick(pairBtns[1], { minDebounce: 80, mode: "match" });
+        }
         firstClick?.pin?.release?.();
         await sleep(isFxEnabled() ? jitter(60, 16) : 20);
       }
@@ -1378,6 +1440,9 @@
         pair.character,
         pair.phrase,
         pair.token,
+        pair.a,
+        pair.source,
+        pair.prompt,
       ].filter(Boolean);
       const rightWords = [
         pair.fromToken,
@@ -1385,6 +1450,9 @@
         pair.translation,
         pair.transliteration,
         pair.toToken,
+        pair.b,
+        pair.target,
+        pair.answer,
       ].filter(Boolean);
       const allWords = [...leftWords, ...rightWords];
 
@@ -1430,7 +1498,6 @@
         const t = Date.now();
         btn1._cerolingoMatchedAt = t;
         btn2._cerolingoMatchedAt = t;
-        matched = true;
         matchedInPass.add(btn1);
         matchedInPass.add(btn2);
         const firstClick = await botClick(btn1, {
@@ -1439,8 +1506,11 @@
           returnPin: true,
         });
         await sleep(isFxEnabled() ? jitter(44, 14) : 16);
-        spawnMatchLink(btn1, btn2);
-        await botClick(btn2, { minDebounce: 80, mode: "match" });
+        if (firstClick?.clicked && isButtonEnabled(btn2)) {
+          matched = true;
+          spawnMatchLink(btn1, btn2);
+          await botClick(btn2, { minDebounce: 80, mode: "match" });
+        }
         firstClick?.pin?.release?.();
         await sleep(isFxEnabled() ? jitter(60, 16) : 20);
       }
@@ -1480,14 +1550,180 @@
       pathname.startsWith("/practice-hub/") ||
       pathname.includes("/placement") ||
       pathname.includes("/checkpoint") ||
-      pathname.includes("/test")
+      pathname.includes("/test") ||
+      pathname.includes("/review")
     ) {
       return Boolean(
         document.querySelector(
-          '[data-test^="challenge "], [data-test="player-next"]',
+          '[data-test^="challenge "], [data-test="challenge"], [data-test="player-next"], [data-test="player-skip"]',
         ),
       );
     }
+    return false;
+  }
+
+  function getChallengeSignature(activeEl) {
+    const scope = activeEl || document;
+    const dt = activeEl?.getAttribute("data-test") || "";
+    const header = scope.querySelector(
+      '[data-test="challenge-header"], h1, h2',
+    );
+    const headerTxt = normToken(header?.innerText || header?.textContent || "").slice(
+      0,
+      80,
+    );
+    const choicesCount = getChoiceElements(scope).length;
+    const bankCount = getEnabledBankButtons(scope).buttons.length;
+    const inputsCount = scope.querySelectorAll(
+      'input:not(:disabled), textarea:not(:disabled), [contenteditable="true"]',
+    ).length;
+    const nextBtn = document.querySelector('[data-test="player-next"]');
+    const nextState = nextBtn
+      ? `${isButtonEnabled(nextBtn) ? "1" : "0"}:${normToken(
+          nextBtn.innerText || nextBtn.textContent || "",
+        ).slice(0, 20)}`
+      : "none";
+    const blame = hasBlameBannerVisible() ? "blame" : "clean";
+    return `${window.location.pathname}|${dt}|${headerTxt}|c${choicesCount}b${bankCount}i${inputsCount}|${nextState}|${blame}`;
+  }
+
+  function resetStuckButtonCooldowns(scope) {
+    scope.querySelectorAll("button, [role='radio'], [role='checkbox']").forEach((b) => {
+      delete b._cerolingoMatchedAt;
+      delete b._cerolingoLastClickAt;
+    });
+  }
+
+  async function runStallRecovery(activeEl, ch, scope, elapsedMs, level) {
+    lastRecoveryAt = Date.now();
+    cLog("recovery", `Stall level ${level} after ${elapsedMs}ms`);
+
+    if (level >= 1) {
+      resetStuckButtonCooldowns(scope);
+
+      const toggleKb = document.querySelector('[data-test="player-toggle-keyboard"]');
+      const hasTextSol = Boolean(
+        ch?.bestSolution ||
+          (Array.isArray(ch?.correctSolutions) && ch.correctSolutions[0]) ||
+          ch?.solutionTranslation ||
+          ch?.prompt ||
+          ch?.answer ||
+          ch?.correctAnswer,
+      );
+      if (isButtonEnabled(toggleKb) && hasTextSol) {
+        await botClick(toggleKb, { minDebounce: 120 });
+        return true;
+      }
+
+      const localizedSkip = findSkipControlButton();
+      if (
+        isButtonEnabled(localizedSkip) &&
+        SKIP_AUDIO_OR_SPEAK_REGEX.test(
+          localizedSkip.innerText || localizedSkip.textContent || "",
+        )
+      ) {
+        await botClick(localizedSkip, { mode: "mic" });
+        return true;
+      }
+    }
+
+    if (level >= 2) {
+      const skipBtn = findSkipControlButton();
+      if (isButtonEnabled(skipBtn)) {
+        await botClick(skipBtn);
+        return true;
+      }
+      if (await clickNext(false, { minDebounce: 80, mode: "confirm" })) {
+        return true;
+      }
+    }
+
+    if (level >= 3) {
+      const emptyEditable = Array.from(
+        scope.querySelectorAll('[contenteditable="true"]'),
+      ).find((el) => isVisibleEditable(el) && !normToken(el.textContent));
+      if (emptyEditable) {
+        const text =
+          ch?.bestSolution ||
+          ch?.correctSolutions?.[0] ||
+          ch?.prompt ||
+          "ok";
+        await typewriteContentEditable(emptyEditable, text);
+        await clickCheckAndContinue();
+        return true;
+      }
+
+      const emptyInput = Array.from(
+        scope.querySelectorAll(
+          'textarea:not(:disabled), input[type="text"]:not(:disabled), input:not([type]):not(:disabled)',
+        ),
+      ).find(
+        (el) =>
+          isVisibleElement(el) &&
+          !el.closest("#cerolingoModMenu") &&
+          !normToken(el.value),
+      );
+      if (emptyInput) {
+        const text =
+          ch?.bestSolution ||
+          ch?.correctSolutions?.[0] ||
+          ch?.solutionTranslation ||
+          ch?.prompt ||
+          "ok";
+        await typewriteReactInput(emptyInput, text);
+        await clickCheckAndContinue();
+        return true;
+      }
+
+      const choices = getChoiceElements(scope);
+      if (choices.length > 0) {
+        const pick = choices[stallCount % choices.length];
+        if (pick && !isAlreadySelected(pick)) {
+          await botClick(pick, { pin: true });
+        }
+        await clickCheckAndContinue();
+        return true;
+      }
+
+      const { bank, buttons } = getEnabledBankButtons(scope);
+      if (buttons.length > 0) {
+        if (bank) {
+          for (let i = 0; i < Math.min(3, buttons.length); i++) {
+            const nextBtn = document.querySelector('[data-test="player-next"]');
+            if (isButtonEnabled(nextBtn)) break;
+            if (isButtonEnabled(buttons[i])) {
+              await botClick(buttons[i], { minDebounce: 60, pin: true });
+              await sleep(24);
+            }
+          }
+          await clickCheckAndContinue();
+          return true;
+        }
+        if (buttons.length >= 2) {
+          const b1 = buttons[0];
+          const b2 = buttons[buttons.length - 1];
+          const r1 = await botClick(b1, {
+            minDebounce: 60,
+            mode: "match",
+            returnPin: true,
+          });
+          await sleep(30);
+          if (r1?.clicked && isButtonEnabled(b2)) {
+            spawnMatchLink(b1, b2);
+            await botClick(b2, { minDebounce: 60, mode: "match" });
+          }
+          r1?.pin?.release?.();
+          return true;
+        }
+      }
+
+      const anyNext = findNextButton(false);
+      if (isButtonEnabled(anyNext)) {
+        await botClick(anyNext, { mode: "confirm" });
+        return true;
+      }
+    }
+
     return false;
   }
 
@@ -1498,12 +1734,23 @@
     }
 
     const href = window.location.href;
-    if (isSolvingChallenge) return;
+    if (isSolvingChallenge) {
+      if (solvingStartedAt && Date.now() - solvingStartedAt > MAX_SOLVE_LOCK_MS) {
+        cLog("recovery", "Resetting hung solver lock");
+        isSolvingChallenge = false;
+        solvingStartedAt = 0;
+      } else {
+        return;
+      }
+    }
 
     if (!isActiveLessonRoute(href)) {
       if (!isStoryLessonPage(href)) {
         hideBotVisuals();
       }
+      lastSignature = "";
+      stallCount = 0;
+      stallSince = 0;
       return;
     }
 
@@ -1511,65 +1758,118 @@
       return;
     }
 
+    const activeEl = getActiveChallengeEl();
+    const sig = getChallengeSignature(activeEl);
+    const now = Date.now();
+    if (sig !== lastSignature) {
+      lastSignature = sig;
+      stallSince = now;
+      stallCount = 0;
+    } else {
+      stallCount++;
+    }
+
     // Advance if feedback banner is already visible
     if (hasBlameBannerVisible()) {
       isSolvingChallenge = true;
+      solvingStartedAt = now;
       try {
-        await clickNext(false, { minDebounce: 70, clearSelection: true });
+        await withTimeout(
+          clickNext(false, { minDebounce: 70, clearSelection: true }),
+          5000,
+          false,
+        );
       } finally {
         isSolvingChallenge = false;
+        solvingStartedAt = 0;
       }
       return;
     }
 
-    const activeEl = getActiveChallengeEl();
     if (findNextButton(Boolean(activeEl))) {
       isSolvingChallenge = true;
+      solvingStartedAt = now;
       try {
-        await clickNext(Boolean(activeEl), { minDebounce: 85 });
+        await withTimeout(
+          clickNext(Boolean(activeEl), { minDebounce: 85 }),
+          5000,
+          false,
+        );
       } finally {
         isSolvingChallenge = false;
+        solvingStartedAt = 0;
       }
       return;
     }
 
     isSolvingChallenge = true;
+    solvingStartedAt = now;
     try {
       const scope = activeEl || document;
       const ch = getChallenge(activeEl);
-      let solved = false;
+      const solved = await withTimeout(
+        (async () => {
+          let ok = false;
+          if (await solveSpeak(ch, scope)) {
+            ok = true;
+          } else if (await solveCharacterTrace(ch, scope)) {
+            ok = true;
+          } else if (await solveMatch(ch, scope)) {
+            ok = true;
+          } else if (await solveListenMatch(ch, scope)) {
+            ok = true;
+          } else if (await solveName(ch, scope)) {
+            ok = true;
+          } else if (await solveRadioBinary(ch, scope)) {
+            ok = true;
+          } else if (await solveAssist(ch, scope)) {
+            ok = true;
+          } else if (await solveListen(ch, scope)) {
+            ok = true;
+          } else if (await solveCompleteReverseTranslation(ch, scope)) {
+            ok = true;
+          } else if (await solvePatternTapComplete(ch, scope)) {
+            ok = true;
+          } else if (await solveTranslate(ch, scope)) {
+            ok = true;
+          } else if (await solveGenericInput(ch, scope)) {
+            ok = true;
+          }
 
-      if (await solveSpeak(ch, scope)) {
-        solved = true;
-      } else if (await solveCharacterTrace(ch)) {
-        solved = true;
-      } else if (await solveListenMatch(ch, scope)) {
-        solved = true;
-      } else if (await solveMatch(ch, scope)) {
-        solved = true;
-      } else if (await solveName(ch, scope)) {
-        solved = true;
-      } else if (await solveRadioBinary(ch, scope)) {
-        solved = true;
-      } else if (await solveAssist(ch, scope)) {
-        solved = true;
-      } else if (await solveListen(ch, scope)) {
-        solved = true;
-      } else if (await solveCompleteReverseTranslation(ch, scope)) {
-        solved = true;
-      } else if (await solvePatternTapComplete(ch, scope)) {
-        solved = true;
-      } else if (await solveTranslate(ch, scope)) {
-        solved = true;
-      } else if (await solveGenericInput(ch, scope)) {
-        solved = true;
-      }
+          if (ok) {
+            await clickCheckAndContinue();
+          }
+          return ok;
+        })(),
+        8500,
+        false,
+      );
 
-      if (solved) {
-        await clickCheckAndContinue();
+      const elapsed = Date.now() - stallSince;
+      if (Date.now() - lastRecoveryAt >= 650) {
+        if (elapsed >= 4200 && stallCount >= 6) {
+          await withTimeout(
+            runStallRecovery(activeEl, ch, scope, elapsed, 3),
+            4000,
+            false,
+          );
+        } else if (!solved && elapsed >= 2600 && stallCount >= 4) {
+          await withTimeout(
+            runStallRecovery(activeEl, ch, scope, elapsed, 2),
+            4000,
+            false,
+          );
+        } else if (!solved && elapsed >= 1200 && stallCount >= 2) {
+          await withTimeout(
+            runStallRecovery(activeEl, ch, scope, elapsed, 1),
+            4000,
+            false,
+          );
+        }
       }
     } finally {
       isSolvingChallenge = false;
+      solvingStartedAt = 0;
     }
   }
 

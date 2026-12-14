@@ -45,7 +45,7 @@
   function fallbackHideVisuals() {
     document
       .querySelectorAll(
-        "#cerolingoVirtualCursor, #cerolingoSolvingBar, .cerolingo-fx-mini, .cerolingo-fx-ring, .cerolingo-fx-match-line, .cerolingo-fx-keycap, .cerolingo-fx-audio-wave",
+        "#cerolingoVirtualCursor, #cerolingoSolvingBar, .cerolingo-fx-mini, .cerolingo-fx-ring, .cerolingo-fx-match-line, .cerolingo-fx-keycap",
       )
       .forEach((node) => node.remove());
 
@@ -207,7 +207,7 @@
       "typewriteInput",
       { value: str },
       [el],
-      3500,
+      8500,
     );
     if (!acked) {
       fallbackTypewriteInput(el, str);

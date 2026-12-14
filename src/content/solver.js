@@ -2,6 +2,20 @@ loadedLog("solver");
 
 let storySolverInterval = null;
 let isStoryStepRunning = false;
+let storyStepStartedAt = 0;
+const MAX_STORY_LOCK_MS = 10000;
+
+function storyWithTimeout(promise, ms, fallback = false) {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
 
 const getFx = () => window[Symbol.for("cerolingo.fx")];
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -61,6 +75,7 @@ function stopStorySolver() {
     storySolverInterval = null;
   }
   isStoryStepRunning = false;
+  storyStepStartedAt = 0;
   hideStoryVisuals();
 }
 
@@ -445,6 +460,12 @@ async function autoAnswerBot(url) {
   let lastCachedAttr = null;
   let fetchedUrl = null;
   let fetchingUrl = false;
+  let fetchAttempts = 0;
+  let lastFetchAttemptAt = 0;
+  let storySignature = "";
+  let storyStallSince = 0;
+  let storyStallCount = 0;
+  let storyLastRecoveryAt = 0;
 
   const hasAnyAnswers = () =>
     answerMP.length +
@@ -470,11 +491,17 @@ async function autoAnswerBot(url) {
 
   const tryFetchFromUrl = async (targetUrl) => {
     if (!targetUrl || fetchingUrl || targetUrl === fetchedUrl) return;
+    if (fetchAttempts >= 3) return;
+    if (fetchAttempts > 0 && Date.now() - lastFetchAttemptAt < 1200) return;
     fetchingUrl = true;
-    fetchedUrl = targetUrl;
+    lastFetchAttemptAt = Date.now();
+    fetchAttempts++;
     try {
-      const data = await fetchStoryData(targetUrl);
-      applyData(data);
+      const data = await storyWithTimeout(fetchStoryData(targetUrl), 6000, null);
+      if (data && Array.isArray(data.elements)) {
+        fetchedUrl = targetUrl;
+        applyData(data);
+      }
     } catch (error) {
       cerolingoLog("solver", "Error fetching story JSON", error);
     } finally {
@@ -503,16 +530,53 @@ async function autoAnswerBot(url) {
     return false;
   };
 
+  const getStorySignature = () => {
+    const cont = document.querySelector(
+      'button[data-test="stories-player-continue"], button[data-test="stories-player-done"]',
+    );
+    const contState = cont && !cont.disabled && cont.getAttribute("aria-disabled") !== "true"
+      ? normText(cont.innerText || cont.textContent || "cont")
+      : "none";
+    const choicesLen = document.querySelectorAll(
+      'button[data-test="stories-choice"]:not([disabled])',
+    ).length;
+    const tapsLen = getTapTokenElements(document).filter(
+      (b) => !b.disabled && b.getAttribute("aria-disabled") !== "true",
+    ).length;
+    const inputsLen = document.querySelectorAll("textarea:not(:disabled)").length;
+    return `${window.location.pathname}|${contState}|c${choicesLen}t${tapsLen}i${inputsLen}`;
+  };
+
   const runStoryStep = async () => {
     if (localStorage.getItem("autoSolver") === "false") {
       hideStoryVisuals();
       return;
     }
-    if (isStoryStepRunning) return;
+    if (isStoryStepRunning) {
+      if (
+        storyStepStartedAt &&
+        Date.now() - storyStepStartedAt > MAX_STORY_LOCK_MS
+      ) {
+        cerolingoLog("recovery", "Resetting hung story solver lock");
+        isStoryStepRunning = false;
+        storyStepStartedAt = 0;
+      } else {
+        return;
+      }
+    }
 
     isStoryStepRunning = true;
+    storyStepStartedAt = Date.now();
     try {
       const now = Date.now();
+      const sig = getStorySignature();
+      if (sig !== storySignature) {
+        storySignature = sig;
+        storyStallSince = now;
+        storyStallCount = 0;
+      } else {
+        storyStallCount++;
+      }
 
   
       const storyStartButton = document.querySelector(
@@ -771,8 +835,10 @@ async function autoAnswerBot(url) {
                 returnPin: true,
               });
               await storySleep(isStoryFxEnabled() ? storyJitter(44, 14) : 16);
-              storySpawnMatchLink(btn1, btn2);
-              await storyClick(btn2, { minDebounce: 80, mode: "match" });
+              if (firstClick?.clicked && isElementActiveInStory(btn2)) {
+                storySpawnMatchLink(btn1, btn2);
+                await storyClick(btn2, { minDebounce: 80, mode: "match" });
+              }
               firstClick?.pin?.release?.();
               await storySleep(isStoryFxEnabled() ? storyJitter(60, 14) : 18);
             }
@@ -847,10 +913,78 @@ async function autoAnswerBot(url) {
         if (!textInput.value?.trim()) {
           await storyTypewriteInput(textInput, freeformFallback);
           await tryClickContinueSoon();
+          return;
+        }
+      }
+
+      if (
+        Date.now() - storyStallSince >= 2200 &&
+        storyStallCount >= 5 &&
+        Date.now() - storyLastRecoveryAt >= 800
+      ) {
+        storyLastRecoveryAt = Date.now();
+        cerolingoLog("recovery", "Recovering stalled story step");
+
+        const cachedNow = readCachedStoryData();
+        if (cachedNow) applyData(cachedNow);
+
+        const skipBtn = document.querySelector(
+          'button[data-test="stories-player-skip"], button[data-test="player-skip"]',
+        );
+        if (
+          skipBtn &&
+          !skipBtn.disabled &&
+          skipBtn.getAttribute("aria-disabled") !== "true" &&
+          isElementActiveInStory(skipBtn)
+        ) {
+          await storyClick(skipBtn);
+          return;
+        }
+
+        if (visibleChoices.length > 0) {
+          const fallbackChoice =
+            visibleChoices.find((b) => !b._cerolingoChoiceClickedAt) ||
+            visibleChoices[storyStallCount % visibleChoices.length];
+          if (fallbackChoice) {
+            fallbackChoice._cerolingoChoiceClickedAt = Date.now();
+            await storyClick(fallbackChoice, { pin: true });
+            await tryClickContinueSoon();
+            return;
+          }
+        }
+
+        if (challengeButtons.length > 0) {
+          const untriedTap =
+            challengeButtons.find((b) => !b._cerolingoTapClickedAt) ||
+            challengeButtons[0];
+          if (untriedTap) {
+            untriedTap._cerolingoTapClickedAt = Date.now();
+            await storyClick(untriedTap, { pin: true });
+            await tryClickContinueSoon();
+            return;
+          }
+        }
+
+        if (textInput && textInput.value?.trim()) {
+          textInput.dispatchEvent(new Event("input", { bubbles: true }));
+          textInput.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+
+        const anyContinue = document.querySelector(
+          'button[data-test="stories-player-continue"], button[data-test="stories-player-done"], button[data-test="player-next"]',
+        );
+        if (
+          anyContinue &&
+          !anyContinue.disabled &&
+          anyContinue.getAttribute("aria-disabled") !== "true" &&
+          isElementActiveInStory(anyContinue)
+        ) {
+          await storyClick(anyContinue, { mode: "confirm", clearSelection: true });
         }
       }
     } finally {
       isStoryStepRunning = false;
+      storyStepStartedAt = 0;
     }
   };
 
