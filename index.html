@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-i18n-title="meta.homeTitle">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -25,6 +25,7 @@
       }, 4000);
     </script>
     <link rel="stylesheet" href="src/css/loader.css" />
+    <script src="src/js/i18n.js" defer></script>
     <script src="src/js/main.js" defer></script>
     <link
       rel="shortcut icon"
@@ -34,6 +35,7 @@
     <title>Cerolingo - Free, Open-Source Duolingo Automation Extension</title>
     <meta
       name="description"
+      data-i18n-attr="content:meta.homeDescription"
       content="Free, open-source Duolingo automation extension with an auto-solver, Auto-Path, XP farming, and in-page mod menu. Zero paywalls and zero tracking."
     />
     <meta name="theme-color" content="#6877fe" />
@@ -47,13 +49,13 @@
     />
     <meta
       property="og:description"
-      content="Automate Duolingo lessons, stories, Duo Radio, and XP directly in your browser. 100% free forever under GPLv3 with zero paywalls."
+      content="Free, open-source Duolingo automation extension with an auto-solver, Auto-Path, XP farming, and in-page mod menu. Zero paywalls and zero tracking."
     />
     <meta
       property="og:image"
-      content="https://ancymon.dev/Cerolingo/src/img/banner.png"
+      content="https://ancymon.dev/Cerolingo/src/img/cerolingo-logo.png"
     />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="summary" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -85,7 +87,9 @@
           <img class="loader-logo" src="src/img/cerolingo-logo.png" alt="" />
           <div class="loader-shadow" aria-hidden="true"></div>
           <div class="loader-bar" aria-hidden="true"><span></span></div>
-          <p class="loader-text">Loading Cerolingo…</p>
+          <p class="loader-text" data-i18n="common.loading">
+            Loading Cerolingo…
+          </p>
         </div>
       </div>
     </div>
@@ -100,12 +104,13 @@
             rel="noopener"
             id="version"
             aria-label="Latest GitHub release"
+            data-i18n-attr="aria-label:common.latestReleaseAria"
           ></a>
         </section>
 
         <section id="content">
-          <h1>Download now!</h1>
-          <p class="hero-subtitle">
+          <h1 data-i18n="common.downloadNow">Download now!</h1>
+          <p class="hero-subtitle" data-i18n-html="hero.subtitleHtml">
             Free and open-source Duolingo automation under <i>GPLv3</i>.
             Lessons, stories, Duo Radio, and XP with no paywalls.
           </p>
@@ -149,12 +154,14 @@
               href="https://chromewebstore.google.com/detail/cerolingo/apgkphplddmjkoogmoijendkdjaaeiii"
               target="_blank"
               rel="noopener"
+              data-i18n="common.chromeWebStore"
               >Chrome Web Store</a
             >
             <a
               href="https://addons.mozilla.org/firefox/addon/cerolingo/"
               target="_blank"
               rel="noopener"
+              data-i18n="common.firefoxAddons"
               >Firefox Add-ons</a
             >
             <a
@@ -162,16 +169,20 @@
               target="_blank"
               rel="noopener"
               class="btn-secondary"
+              data-i18n="common.github"
               >GitHub</a
             >
           </div>
           <div class="hero-review-strip">
-            <span class="hero-review-text">Leave a review:</span>
+            <span class="hero-review-text" data-i18n="hero.leaveReview"
+              >Leave a review:</span
+            >
             <a
               href="https://chromewebstore.google.com/detail/cerolingo/apgkphplddmjkoogmoijendkdjaaeiii/reviews"
               target="_blank"
               rel="noopener"
               class="review-chip"
+              data-i18n="common.chrome"
               >Chrome</a
             >
             <a
@@ -179,6 +190,7 @@
               target="_blank"
               rel="noopener"
               class="review-chip"
+              data-i18n="common.firefox"
               >Firefox</a
             >
           </div>
@@ -186,8 +198,13 @@
       </div>
 
       <div id="scroll-cue-wrap">
-        <a href="#features" id="scroll-cue" aria-label="Scroll down to Preview">
-          <span>Preview</span>
+        <a
+          href="#why"
+          id="scroll-cue"
+          aria-label="Scroll down for more info"
+          data-i18n-attr="aria-label:hero.scrollCueAria"
+        >
+          <span data-i18n="hero.scrollCue">More</span>
           <svg
             class="scroll-cue-arrow"
             viewBox="0 0 24 24"
@@ -208,36 +225,10 @@
       </div>
     </div>
 
-    <section id="features">
-      <div class="section-head">
-        <h1>In Action</h1>
-        <p class="section-sub">
-          Runs directly inside <i>duolingo.com</i> and <i>duolingo.cn</i> with
-          zero setup.
-        </p>
-      </div>
-
-      <div class="showcase-stack">
-        <figure class="showcase-frame">
-          <img
-            src="src/img/showcase-solver.png"
-            alt="Auto Solver and Blue Animations across word bank, typing, match pairs, and speaking exercises"
-          />
-        </figure>
-
-        <figure class="showcase-frame">
-          <img
-            src="src/img/showcase-menu.png"
-            alt="Lesson Loop, XP Farming, Lessons Highlighter, Legendary Bypass, and Settings controls"
-          />
-        </figure>
-      </div>
-    </section>
-
     <section id="why">
       <div class="section-head">
-        <h1>Free &amp; Open Source</h1>
-        <p class="section-sub">
+        <h1 data-i18n="why.title">Free &amp; Open Source</h1>
+        <p class="section-sub" data-i18n-html="why.subtitleHtml">
           All features stay unlocked under <i>GPLv3</i> with no paywalls,
           accounts, or closed code.
         </p>
@@ -248,28 +239,48 @@
           <div class="compare-head">
             <div class="compare-brand">
               <img src="src/img/cerolingo-logo.png" alt="" />
-              <h2>Cerolingo</h2>
+              <h2 data-i18n="why.cerolingoTitle">Cerolingo</h2>
             </div>
-            <span class="compare-note">GPLv3 &middot; Free</span>
+            <span class="compare-note" data-i18n="why.cerolingoNote"
+              >GPLv3 &middot; Free</span
+            >
           </div>
           <ul class="toggle-list">
-            <li class="is-on">Every feature unlocked with zero paywalls</li>
-            <li class="is-on">Full readable source code on GitHub</li>
-            <li class="is-on">Only 1 permission (storage), zero tracking</li>
-            <li class="is-on">Chrome, Chromium, Firefox &amp; Android</li>
+            <li class="is-on" data-i18n="why.cerolingoPoints.0">
+              Every feature unlocked with zero paywalls
+            </li>
+            <li class="is-on" data-i18n="why.cerolingoPoints.1">
+              Full readable source code on GitHub
+            </li>
+            <li class="is-on" data-i18n="why.cerolingoPoints.2">
+              Only 1 permission (storage), zero tracking
+            </li>
+            <li class="is-on" data-i18n="why.cerolingoPoints.3">
+              Chrome, Chromium, Firefox &amp; Android
+            </li>
           </ul>
         </div>
 
         <div class="compare-card is-other">
           <div class="compare-head">
-            <h2>Other Duolingo Solvers</h2>
-            <span class="compare-note is-red">Paid / Closed</span>
+            <h2 data-i18n="why.otherTitle">Other Duolingo Solvers</h2>
+            <span class="compare-note is-red" data-i18n="why.otherNote"
+              >Paid / Closed</span
+            >
           </div>
           <ul class="toggle-list">
-            <li class="is-off">Auto-path, XP farm, or speed paywalled</li>
-            <li class="is-off">Closed or obfuscated source code</li>
-            <li class="is-off">Logins, license keys, or remote servers</li>
-            <li class="is-off">Usually limited to desktop Chrome only</li>
+            <li class="is-off" data-i18n="why.otherPoints.0">
+              Auto-path, XP farm, or speed paywalled
+            </li>
+            <li class="is-off" data-i18n="why.otherPoints.1">
+              Closed or obfuscated source code
+            </li>
+            <li class="is-off" data-i18n="why.otherPoints.2">
+              Logins, license keys, or remote servers
+            </li>
+            <li class="is-off" data-i18n="why.otherPoints.3">
+              Usually limited to desktop Chrome only
+            </li>
           </ul>
         </div>
       </div>
@@ -277,8 +288,8 @@
 
     <section id="review">
       <div class="review-panel">
-        <h2>Enjoying Cerolingo?</h2>
-        <p>
+        <h2 data-i18n="review.title">Enjoying Cerolingo?</h2>
+        <p data-i18n="review.body">
           Cerolingo is completely free with no ads or paid upgrades. Leaving a
           quick review on your browser store helps others find it.
         </p>
@@ -287,12 +298,14 @@
             href="https://chromewebstore.google.com/detail/cerolingo/apgkphplddmjkoogmoijendkdjaaeiii/reviews"
             target="_blank"
             rel="noopener"
+            data-i18n="common.chromeWebStore"
             >Chrome Web Store</a
           >
           <a
             href="https://addons.mozilla.org/firefox/addon/cerolingo/reviews/"
             target="_blank"
             rel="noopener"
+            data-i18n="common.firefoxAddons"
             >Firefox Add-ons</a
           >
         </div>
@@ -300,23 +313,25 @@
     </section>
 
     <section id="faq">
-      <h1>FAQ</h1>
+      <h1 data-i18n="faq.title">FAQ</h1>
 
       <div>
-        <h2>1. What is your Privacy Policy?</h2>
-        <p>
+        <h2 data-i18n="faq.items.0.q">1. What is your Privacy Policy?</h2>
+        <p data-i18n-html="faq.items.0.aHtml">
           Cerolingo respects your privacy. The extension does not collect,
           store, or transmit any personal data, account credentials, or browsing
           history. All settings are saved locally on your device using browser
           storage (<i>chrome.storage.local</i>) and are never sent to external
           servers or shared with third parties.
         </p>
-        <a href="privacy">View Privacy Policy</a>
+        <a href="privacy" data-i18n="faq.viewPrivacy">View Privacy Policy</a>
       </div>
 
       <div>
-        <h2>2. Is Cerolingo really free and open source?</h2>
-        <p>
+        <h2 data-i18n="faq.items.1.q">
+          2. Is Cerolingo really free and open source?
+        </h2>
+        <p data-i18n-html="faq.items.1.aHtml">
           Yes. Every feature in Cerolingo is completely free with no paid tier,
           no trials, and no account required. The entire source code is public
           on GitHub under the <strong>GPLv3</strong> license so anyone can
@@ -325,8 +340,8 @@
       </div>
 
       <div>
-        <h2>3. What is Cerolingo?</h2>
-        <p>
+        <h2 data-i18n="faq.items.2.q">3. What is Cerolingo?</h2>
+        <p data-i18n-html="faq.items.2.aHtml">
           Cerolingo is a browser extension built to automate lessons, stories,
           Duo Radio, and XP progression on Duolingo. It runs locally inside your
           web browser and integrates directly into the Duolingo interface.
@@ -334,8 +349,8 @@
       </div>
 
       <div>
-        <h2>4. What are its main features?</h2>
-        <p>
+        <h2 data-i18n="faq.items.3.q">4. What are its main features?</h2>
+        <p data-i18n-html="faq.items.3.aHtml">
           Cerolingo includes an <strong>Auto Solver</strong> for standard
           lessons, stories, Duo Radio, and practice sessions, optional
           <strong>Blue Animations</strong> for automated actions,
@@ -348,8 +363,8 @@
       </div>
 
       <div>
-        <h2>5. How do I use the Mod Menu?</h2>
-        <p>
+        <h2 data-i18n="faq.items.4.q">5. How do I use the Mod Menu?</h2>
+        <p data-i18n-html="faq.items.4.aHtml">
           The Mod Menu appears directly on the Duolingo page so you can switch
           modes and adjust settings without opening the extension popup. Click
           the top title bar at any time to minimize the menu, or drag it
@@ -358,8 +373,8 @@
       </div>
 
       <div>
-        <h2>6. Which platforms are supported?</h2>
-        <p>
+        <h2 data-i18n="faq.items.5.q">6. Which platforms are supported?</h2>
+        <p data-i18n-html="faq.items.5.aHtml">
           Cerolingo works on Google Chrome, other Chromium-based browsers
           (Brave, Edge, Opera, Vivaldi), Mozilla Firefox on desktop, and Firefox
           for Android. It supports both <i>duolingo.com</i> and
@@ -370,8 +385,10 @@
 
     <section id="promo">
       <div>
-        <h2>Need bulk accounts or desktop automation?</h2>
-        <p>
+        <h2 data-i18n="promo.title">
+          Need bulk accounts or desktop automation?
+        </h2>
+        <p data-i18n-html="promo.bodyHtml">
           Want to create Duolingo accounts in bulk, farm XP across a saved
           account list, or run headless Playwright sessions from a desktop app?
           Check out <strong>CerolingoBM</strong> for Windows and Linux.
@@ -381,6 +398,7 @@
             href="https://ancymon.dev/CerolingoBM/"
             target="_blank"
             rel="noopener"
+            data-i18n="promo.websiteButton"
             >CerolingoBM Website</a
           >
           <a
@@ -388,32 +406,36 @@
             target="_blank"
             rel="noopener"
             class="btn-secondary"
+            data-i18n="common.github"
             >GitHub</a
           >
         </div>
       </div>
     </section>
 
-    <p class="disclaimer">
+    <p class="disclaimer" data-i18n="disclaimer">
       Cerolingo is an independent, unofficial open-source project and is not
       affiliated with or endorsed by Duolingo. Use at your own discretion.
     </p>
 
     <footer id="credit">
       <span class="credit-author"
-        >Made by
+        ><span data-i18n="common.madeBy">Made by</span>
         <a href="https://github.com/ancym0n" target="_blank" rel="noopener"
           >ancymon</a
         ></span
       >
       <span class="credit-sep">&middot;</span>
-      <a href="privacy" class="report-link">Privacy</a>
+      <a href="privacy" class="report-link" data-i18n="common.privacy"
+        >Privacy</a
+      >
       <span class="credit-sep">&middot;</span>
       <a
         href="https://github.com/ancym0n/Cerolingo/issues"
         target="_blank"
         rel="noopener"
         class="report-link"
+        data-i18n="common.reportBug"
         >Report a bug</a
       >
       <span class="credit-sep">&middot;</span>
@@ -422,6 +444,7 @@
         target="_blank"
         rel="noopener"
         class="report-link"
+        data-i18n="common.license"
         >GPLv3</a
       >
     </footer>

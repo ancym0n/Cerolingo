@@ -1,0 +1,129 @@
+{
+  "meta": {
+    "homeTitle": "Cerolingo - Free, Open-Source Duolingo Automation Extension",
+    "homeDescription": "Free, open-source Duolingo automation extension with an auto-solver, Auto-Path, XP farming, and in-page mod menu. Zero paywalls and zero tracking.",
+    "privacyTitle": "Cerolingo - Privacy Policy"
+  },
+  "common": {
+    "loading": "Loading Cerolingo…",
+    "latestReleaseAria": "Latest GitHub release",
+    "backToHomeAria": "Back to home",
+    "downloadNow": "Download now!",
+    "chromeWebStore": "Chrome Web Store",
+    "firefoxAddons": "Firefox Add-ons",
+    "github": "GitHub",
+    "chrome": "Chrome",
+    "firefox": "Firefox",
+    "madeBy": "Made by",
+    "privacy": "Privacy",
+    "reportBug": "Report a bug",
+    "license": "GPLv3"
+  },
+  "stats": {
+    "users": "Users: {count}",
+    "downloads": "Downloads: {count}",
+    "github": "GitHub: ★ {count}",
+    "chrome": "Chrome: ★ {rating}",
+    "firefox": "Firefox: ★ {rating}"
+  },
+  "hero": {
+    "subtitleHtml": "Free and open-source Duolingo automation under <i>GPLv3</i>. Lessons, stories, Duo Radio, and XP with no paywalls.",
+    "leaveReview": "Leave a review:",
+    "scrollCue": "More",
+    "scrollCueAria": "Scroll down for more info"
+  },
+  "why": {
+    "title": "Free & Open Source",
+    "subtitleHtml": "All features stay unlocked under <i>GPLv3</i> with no paywalls, accounts, or closed code.",
+    "cerolingoTitle": "Cerolingo",
+    "cerolingoNote": "GPLv3 · Free",
+    "cerolingoPoints": [
+      "Every feature unlocked with zero paywalls",
+      "Full readable source code on GitHub",
+      "Only 1 permission (storage), zero tracking",
+      "Chrome, Chromium, Firefox & Android"
+    ],
+    "otherTitle": "Other Duolingo Solvers",
+    "otherNote": "Paid / Closed",
+    "otherPoints": [
+      "Auto-path, XP farm, or speed paywalled",
+      "Closed or obfuscated source code",
+      "Logins, license keys, or remote servers",
+      "Usually limited to desktop Chrome only"
+    ]
+  },
+  "review": {
+    "title": "Enjoying Cerolingo?",
+    "body": "Cerolingo is completely free with no ads or paid upgrades. Leaving a quick review on your browser store helps others find it."
+  },
+  "faq": {
+    "title": "FAQ",
+    "viewPrivacy": "View Privacy Policy",
+    "items": [
+      {
+        "q": "1. What is your Privacy Policy?",
+        "aHtml": "Cerolingo respects your privacy. The extension does not collect, store, or transmit any personal data, account credentials, or browsing history. All settings are saved locally on your device using browser storage (<i>chrome.storage.local</i>) and are never sent to external servers or shared with third parties."
+      },
+      {
+        "q": "2. Is Cerolingo really free and open source?",
+        "aHtml": "Yes. Every feature in Cerolingo is completely free with no paid tier, no trials, and no account required. The entire source code is public on GitHub under the <strong>GPLv3</strong> license so anyone can inspect, verify, or contribute to it."
+      },
+      {
+        "q": "3. What is Cerolingo?",
+        "aHtml": "Cerolingo is a browser extension built to automate lessons, stories, Duo Radio, and XP progression on Duolingo. It runs locally inside your web browser and integrates directly into the Duolingo interface."
+      },
+      {
+        "q": "4. What are its main features?",
+        "aHtml": "Cerolingo includes an <strong>Auto Solver</strong> for standard lessons, stories, Duo Radio, and practice sessions, optional <strong>Blue Animations</strong> for automated actions, <strong>Audio Blocking</strong> to skip spoken dialogue delays, a <strong>Lessons Highlighter</strong> on the learning path, a <strong>Legendary Bypass</strong>, and built-in <strong>Auto-Path</strong>, <strong>Lesson Loop</strong>, and <strong>XP Farming</strong> modes."
+      },
+      {
+        "q": "5. How do I use the Mod Menu?",
+        "aHtml": "The Mod Menu appears directly on the Duolingo page so you can switch modes and adjust settings without opening the extension popup. Click the top title bar at any time to minimize the menu, or drag it anywhere on your screen on both desktop and mobile."
+      },
+      {
+        "q": "6. Which platforms are supported?",
+        "aHtml": "Cerolingo works on Google Chrome, other Chromium-based browsers (Brave, Edge, Opera, Vivaldi), Mozilla Firefox on desktop, and Firefox for Android. It supports both <i>duolingo.com</i> and <i>duolingo.cn</i>."
+      }
+    ]
+  },
+  "promo": {
+    "title": "Need bulk accounts or desktop automation?",
+    "bodyHtml": "Want to create Duolingo accounts in bulk, farm XP across a saved account list, or run headless Playwright sessions from a desktop app? Check out <strong>CerolingoBM</strong> for Windows and Linux.",
+    "websiteButton": "CerolingoBM Website"
+  },
+  "disclaimer": "Cerolingo is an independent, unofficial open-source project and is not affiliated with or endorsed by Duolingo. Use at your own discretion.",
+  "privacy": {
+    "title": "Privacy Policy",
+    "lastUpdated": "Last updated:",
+    "timeZoneTitle": "Time zone: {tz}",
+    "seeHistory": "see history on GitHub",
+    "backHome": "Back to Home",
+    "sections": [
+      {
+        "title": "1. Overview of Data Practices",
+        "bodyHtml": "Cerolingo is designed with user privacy in mind. The extension operates strictly on the client side inside your browser. It does not collect, log, intercept, or transmit personal information, login credentials, or browsing activity to any external server."
+      },
+      {
+        "title": "2. Local Storage & Scope of Execution",
+        "bodyHtml": "The extension uses local browser storage (<i>chrome.storage.local</i> and <i>localStorage</i>) only to remember your preferences, such as enabled features, menu position, and the last completed story URL. This data stays on your device and is never uploaded to external servers. All automation and page modifications happen locally within your browser tab."
+      },
+      {
+        "title": "3. Third-Party Interactions",
+        "bodyHtml": "Cerolingo only runs on official Duolingo domains (<i>duolingo.com</i> and <i>duolingo.cn</i>). It does not include any third-party analytics, tracking scripts, advertising libraries, or external network connections."
+      },
+      {
+        "title": "4. Core Compliance Declarations",
+        "bodyHtml": "In accordance with browser store policies and privacy regulations, Cerolingo guarantees the following:",
+        "bulletsHtml": [
+          "<strong>No Data Collection or Sale:</strong> Personal information and user settings are never collected, sold, or shared with third parties.",
+          "<strong>Single Purpose Scope:</strong> Requested browser permissions are used solely to provide the in-page menu and lesson automation on Duolingo.",
+          "<strong>No Tracking:</strong> The extension runs without analytics or background tracking, keeping your browsing activity private."
+        ]
+      },
+      {
+        "title": "5. Changes to This Policy",
+        "bodyHtml": "This Privacy Policy may be updated from time to time if new features or technical changes are introduced. Any updates will be published on this page."
+      }
+    ]
+  }
+}

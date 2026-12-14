@@ -45,7 +45,6 @@ a.btn-secondary {
 }
 
 /* Sections */
-#features,
 #why,
 #review {
   width: 95%;
@@ -68,23 +67,6 @@ a.btn-secondary {
   color: var(--light-main-color);
   font-size: 1rem;
   line-height: 1.55;
-}
-
-/* Showcase */
-.showcase-stack {
-  width: 100%;
-  display: grid;
-  gap: 1.2rem;
-}
-
-.showcase-frame {
-  width: 100%;
-  background: transparent;
-}
-
-.showcase-frame img {
-  width: 100%;
-  display: block;
 }
 
 /* Comparison */
@@ -241,7 +223,6 @@ a.btn-secondary {
 }
 
 @media (max-width: 600px) {
-  #features,
   #why,
   #review {
     width: 100%;
