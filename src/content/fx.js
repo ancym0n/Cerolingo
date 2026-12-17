@@ -8,9 +8,24 @@
   const CURSOR_ID = "cerolingoVirtualCursor";
   const SOLVING_BAR_ID = "cerolingoSolvingBar";
   const CURSOR_VERSION = "7";
-  const CURSOR_IDLE_MS = 1200;
-  const SOLVING_IDLE_MS = 1450;
-  const MAX_TRANSIENT_FX = 40;
+  const CURSOR_IDLE_MS = 950;
+  const SOLVING_IDLE_MS = 1200;
+  const MAX_TRANSIENT_FX = 48;
+  const FX_TIMING = {
+    singleGlideMinMs: 42,
+    singleGlideMaxMs: 96,
+    singleClickPreWaitRatio: 0.72,
+    sequenceGlideMs: 82,
+    sequenceStaggerMs: 22,
+    sequenceClickBeatMs: 24,
+    matchPairGlideMs: 78,
+    matchPairStaggerMs: 42,
+    matchPairClickBeatMs: 34,
+    matchPairSettledGapMs: 22,
+    typingSegmentGlideMs: 68,
+    typingSegmentStaggerMs: 26,
+    typingPerCharMs: 11,
+  };
 
   // Plush Feather-style curved pointer in 32x32 viewBox (contour-edge tip hotspot at 4.7, 3.8)
   const POINTER_PATH_D =
@@ -107,39 +122,39 @@
       }),
     );
 
+    const clipId = `cerolingoMatchClip${++matchClipCounter}`;
+    const defs = createSvgEl("defs");
+    const clip = createSvgEl("clipPath", { id: clipId });
+    clip.appendChild(createSvgEl("path", { d: POINTER_PATH_D }));
+    defs.appendChild(clip);
+    svg.appendChild(defs);
+
+    const matchDetail = createSvgEl("g", {
+      class: "cerolingo-pointer-match-detail",
+      "clip-path": `url(#${clipId})`,
+    });
+    matchDetail.appendChild(
+      createSvgEl("path", {
+        d: "M9.6 1.5 L12.4 1.5 L17.2 27.5 L14.4 27.5 Z",
+        fill: "#8dbeff",
+      }),
+    );
+    matchDetail.appendChild(
+      createSvgEl("path", {
+        d: "M15.4 1.5 L18.2 1.5 L23.0 27.5 L20.2 27.5 Z",
+        fill: "#8dbeff",
+      }),
+    );
+    face.appendChild(matchDetail);
+
+    face.appendChild(
+      createSvgEl("path", {
+        class: "cerolingo-pointer-stroke-cap",
+        d: POINTER_PATH_D,
+      }),
+    );
+
     if (!isMini) {
-      const clipId = `cerolingoMatchClip${++matchClipCounter}`;
-      const defs = createSvgEl("defs");
-      const clip = createSvgEl("clipPath", { id: clipId });
-      clip.appendChild(createSvgEl("path", { d: POINTER_PATH_D }));
-      defs.appendChild(clip);
-      svg.appendChild(defs);
-
-      const matchDetail = createSvgEl("g", {
-        class: "cerolingo-pointer-match-detail",
-        "clip-path": `url(#${clipId})`,
-      });
-      matchDetail.appendChild(
-        createSvgEl("path", {
-          d: "M9.6 1.5 L12.4 1.5 L17.2 27.5 L14.4 27.5 Z",
-          fill: "#8dbeff",
-        }),
-      );
-      matchDetail.appendChild(
-        createSvgEl("path", {
-          d: "M15.4 1.5 L18.2 1.5 L23.0 27.5 L20.2 27.5 Z",
-          fill: "#8dbeff",
-        }),
-      );
-      face.appendChild(matchDetail);
-
-      face.appendChild(
-        createSvgEl("path", {
-          class: "cerolingo-pointer-stroke-cap",
-          d: POINTER_PATH_D,
-        }),
-      );
-
       face.appendChild(
         createSvgEl("path", {
           class: "cerolingo-pointer-confirm-check",
@@ -152,17 +167,19 @@
     return svg;
   }
 
-  function buildTypingGlyphSvg() {
+  function buildTypingGlyphSvg(size = 32, isMini = false) {
     const svg = createSvgEl("svg", {
       viewBox: "0 0 32 32",
-      width: 32,
-      height: 32,
-      class: "cerolingo-cursor-svg cerolingo-glyph-typing",
+      width: size,
+      height: size,
+      class: isMini
+        ? "cerolingo-cursor-svg cerolingo-mini-typing-svg cerolingo-glyph-typing"
+        : "cerolingo-cursor-svg cerolingo-glyph-typing",
     });
 
     const ledge = createSvgEl("g", {
       class: "cerolingo-tactile-ledge",
-      transform: "translate(0, 2.2)",
+      transform: `translate(0, ${isMini ? 1.9 : 2.2})`,
     });
     ledge.appendChild(
       createSvgEl("path", {
@@ -369,11 +386,7 @@
   }
 
   function isDecorativeFx(el) {
-    return (
-      el.classList.contains("cerolingo-fx-mini-trail") ||
-      el.classList.contains("cerolingo-fx-mini-burst") ||
-      el.classList.contains("cerolingo-fx-ring")
-    );
+    return el.classList.contains("cerolingo-fx-ring");
   }
 
   function trackTransient(el, fallbackMs, pinId = null) {
@@ -502,7 +515,7 @@
 
     document
       .querySelectorAll(
-        ".cerolingo-fx-mini, .cerolingo-fx-ring, .cerolingo-fx-match-line, .cerolingo-fx-keycap",
+        ".cerolingo-fx-mini, .cerolingo-agent-cursor, .cerolingo-fx-ring, .cerolingo-fx-match-line, .cerolingo-fx-keycap",
       )
       .forEach((node) => node.remove());
 
@@ -516,6 +529,61 @@
       .forEach((el) => {
         el.classList.remove("cerolingo-bot-typing", "cerolingo-bot-typing-out");
       });
+  }
+
+  function spawnClickRing(x, y, mode = "click") {
+    if (!isEnabled() || !document.body) return;
+    const ring = document.createElement("div");
+    ring.className = `cerolingo-fx-ring cerolingo-fx-mode-${mode}`;
+    ring.style.left = `${Math.round(x)}px`;
+    ring.style.top = `${Math.round(y)}px`;
+    document.body.appendChild(ring);
+    trackTransient(ring, 300);
+  }
+
+  function spawnAgentCursor(x, y, mode = "click", variant = "pointer", fallbackMs = 1400) {
+    if (!isEnabled() || isReducedMotion() || !document.body) return null;
+    const agent = document.createElement("div");
+    agent.className =
+      variant === "typing"
+        ? "cerolingo-agent-cursor cerolingo-agent-typing cerolingo-fx-mode-typing"
+        : `cerolingo-agent-cursor cerolingo-fx-mode-${mode}`;
+    const startX = Math.round(x);
+    const startY = Math.round(y);
+    agent.style.transitionDuration = "0ms, 70ms";
+    agent.style.transform = `translate3d(${startX}px, ${startY}px, 0)`;
+    agent.appendChild(
+      variant === "typing" ? buildTypingGlyphSvg(22, true) : buildPointerSvg(22, true),
+    );
+    document.body.appendChild(agent);
+    void agent.offsetWidth;
+    agent.classList.add("is-visible");
+    trackTransient(agent, fallbackMs);
+    return agent;
+  }
+
+  function moveAgentCursor(agent, x, y, durationMs = 76) {
+    if (!agent || !agent.isConnected) return;
+    agent.style.transitionDuration = `${Math.max(12, Math.round(durationMs))}ms, 70ms`;
+    agent.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  }
+
+  function pressAgentCursor(agent) {
+    if (!agent || !agent.isConnected) return;
+    agent.classList.remove("is-pressing");
+    void agent.offsetWidth;
+    agent.classList.add("is-pressing");
+  }
+
+  function despawnAgentCursor(agent, delayMs = 90) {
+    if (!agent || !agent.isConnected) return;
+    setTimeout(() => {
+      if (!agent.isConnected) return;
+      agent.classList.remove("is-visible");
+      setTimeout(() => {
+        removeTransientEl(agent);
+      }, 90);
+    }, delayMs);
   }
 
   function spawnMiniCursorNode(
@@ -539,90 +607,6 @@
     document.body.appendChild(el);
     trackTransient(el, fallbackMs, pinId);
     return el;
-  }
-
-  function spawnGlideEchoes(x1, y1, x2, y2, glideMs, mode = "click") {
-    if (!isEnabled() || isReducedMotion() || !document.body) return;
-    if (mode === "typing" || mode === "mic" || mode === "listen") return;
-
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 60) return;
-
-    const count = dist > 160 ? 3 : 2;
-    const steps = count === 3 ? [0.24, 0.52, 0.78] : [0.34, 0.7];
-    const scales = count === 3 ? [0.88, 0.74, 0.62] : [0.84, 0.68];
-
-    const nx = -dy / dist;
-    const ny = dx / dist;
-    const arcDir = dx >= 0 ? -1 : 1;
-    const arcAmp = Math.min(20, dist * 0.085) * arcDir;
-    const cx = (x1 + x2) * 0.5 + nx * arcAmp;
-    const cy = (y1 + y2) * 0.5 + ny * arcAmp;
-
-    const baseRot = Math.max(-14, Math.min(14, dx * 0.032));
-    const myHideGen = hideGen;
-
-    steps.forEach((t, idx) => {
-      setTimeout(() => {
-        if (myHideGen !== hideGen || !isEnabled() || !document.body) return;
-        const inv = 1 - t;
-        const px = inv * inv * x1 + 2 * inv * t * cx + t * t * x2;
-        const py = inv * inv * y1 + 2 * inv * t * cy + t * t * y2;
-        spawnMiniCursorNode(px, py, "cerolingo-fx-mini-trail", mode, 320, {
-          "--mini-scale": scales[idx],
-          "--mini-rot": `${(baseRot * (1 - t * 0.35)).toFixed(1)}deg`,
-        });
-      }, Math.round(glideMs * t * 0.5) + idx * 12);
-    });
-  }
-
-  function spawnClickMitosis(x, y, mode = "click", opts = {}) {
-    if (!isEnabled() || !document.body) return;
-
-    const ring = document.createElement("div");
-    ring.className = `cerolingo-fx-ring cerolingo-fx-mode-${mode}`;
-    ring.style.left = `${Math.round(x)}px`;
-    ring.style.top = `${Math.round(y)}px`;
-    document.body.appendChild(ring);
-    trackTransient(ring, 380);
-
-    if (
-      isReducedMotion() ||
-      mode === "typing" ||
-      mode === "mic" ||
-      mode === "listen"
-    ) {
-      return;
-    }
-
-    const count = opts.pinned ? 2 : mode === "confirm" ? 4 : 3;
-    const baseAngle = Math.random() * Math.PI * 2;
-    const myHideGen = hideGen;
-
-    for (let i = 0; i < count; i++) {
-      const angle =
-        baseAngle +
-        (i * Math.PI * 2) / count +
-        (Math.random() - 0.5) * 0.45;
-      const radius =
-        mode === "confirm" ? 38 + Math.random() * 16 : 28 + Math.random() * 16;
-      const dx = Math.cos(angle) * radius;
-      const dy = Math.sin(angle) * radius;
-      const scale = (0.7 + Math.random() * 0.16).toFixed(2);
-      const rot = Math.max(-20, Math.min(20, Math.round(dx * 0.34)));
-
-      setTimeout(() => {
-        if (myHideGen !== hideGen || !isEnabled() || !document.body) return;
-        spawnMiniCursorNode(x, y, "cerolingo-fx-mini-burst", mode, 500, {
-          "--mini-dx": `${dx.toFixed(1)}px`,
-          "--mini-dy": `${dy.toFixed(1)}px`,
-          "--mini-scale": scale,
-          "--mini-rot": `${rot}deg`,
-        });
-      }, i * 22);
-    }
   }
 
   function spawnTargetPin(el, mode = "click", durationMs = 580) {
@@ -694,17 +678,20 @@
       typeof opts.glideMs === "number"
         ? opts.glideMs
         : wasVisible
-          ? Math.round(Math.min(156, Math.max(68, dist * 0.2)))
-          : 84;
+          ? Math.round(
+              Math.min(
+                FX_TIMING.singleGlideMaxMs,
+                Math.max(FX_TIMING.singleGlideMinMs, dist * 0.14),
+              ),
+            )
+          : 56;
 
     if (!wasVisible) {
-      const spawnX = Math.round(x + 20);
-      const spawnY = Math.round(y + 16);
-      cursor.style.transitionDuration = "0ms, 90ms";
+      const spawnX = Math.round(x + 16);
+      const spawnY = Math.round(y + 12);
+      cursor.style.transitionDuration = "0ms, 70ms";
       cursor.style.transform = `translate3d(${spawnX}px, ${spawnY}px, 0)`;
       void cursor.offsetWidth;
-    } else if (dist > 60 && opts.echoes !== false) {
-      spawnGlideEchoes(prevX, prevY, x, y, glideMs, mode);
     }
 
     const tiltEl = cursor.querySelector(".cerolingo-cursor-tilt");
@@ -834,7 +821,7 @@
     if (!isEnabled() || !document.body) return;
     const key = document.createElement("div");
     key.className = "cerolingo-fx-keycap";
-    key.textContent = label === " " ? "␣" : String(label).slice(0, 2);
+    key.textContent = label === " " ? "␣" : String(label).slice(0, 14);
 
     const rot = Math.round((Math.random() - 0.5) * 10);
     key.style.left = `${Math.round(x)}px`;
@@ -880,9 +867,9 @@
 
     pulsePress();
     spawnTargetHighlight(micBtn, "mic");
-    spawnClickMitosis(cx, cy, "mic");
+    spawnClickRing(cx, cy, "mic");
     applyTransientPress(micBtn);
-    await sleep(160);
+    await sleep(85);
   }
 
   function spawnAudioListenFx(scope) {
@@ -1045,7 +1032,7 @@
 
       const glideMs = moveCursorTo(glideX, glideY, mode);
       if (glideMs > 0) {
-        await sleep(Math.max(36, glideMs - 14));
+        await sleep(Math.max(24, Math.round(glideMs * FX_TIMING.singleClickPreWaitRatio)));
       }
     }
 
@@ -1071,19 +1058,292 @@
     applyTransientPress(el);
     spawnTargetHighlight(el, mode);
     const shouldPin = Boolean(opts.pin || opts.returnPin);
-    spawnClickMitosis(targetX, targetY, mode, { pinned: shouldPin });
+    spawnClickRing(targetX, targetY, mode);
     if (shouldPin) {
       pinHandle = spawnTargetPin(
         el,
         mode,
-        opts.returnPin ? 1100 : (opts.pinDurationMs ?? 580),
+        opts.returnPin ? 900 : (opts.pinDurationMs ?? 480),
       );
     }
 
     el.click();
     dispatchMousePhase(el, "up", targetX, targetY);
-    await sleep(16);
+    await sleep(10);
     return opts.returnPin ? { clicked: true, pin: pinHandle } : true;
+  }
+
+  function performSyncElementClick(el, mode, pinDurationMs, minDebounce = 0) {
+    if (
+      !el ||
+      !el.isConnected ||
+      el.disabled ||
+      el.getAttribute?.("aria-disabled") === "true"
+    ) {
+      return false;
+    }
+    const now = Date.now();
+    if (
+      minDebounce > 0 &&
+      now - Number(el._cerolingoLastClickAt || 0) < minDebounce
+    ) {
+      return false;
+    }
+    const liveRect = el.getBoundingClientRect();
+    if (liveRect.width <= 0 || liveRect.height <= 0) return false;
+    el._cerolingoLastClickAt = now;
+    const tx = liveRect.left + liveRect.width * 0.5;
+    const ty = liveRect.top + liveRect.height * 0.5;
+
+    dispatchMousePhase(el, "down", tx, ty);
+    try {
+      applyTransientPress(el);
+      spawnTargetHighlight(el, mode);
+      spawnClickRing(tx, ty, mode);
+      if (pinDurationMs > 0) {
+        spawnTargetPin(el, mode, pinDurationMs);
+      }
+    } catch {}
+    el.click();
+    dispatchMousePhase(el, "up", tx, ty);
+    return { tx, ty };
+  }
+
+  async function clickSequence(elements, opts = {}) {
+    const valid = Array.from(elements || []).filter(
+      (el) =>
+        el &&
+        el.isConnected &&
+        !el.disabled &&
+        el.getAttribute?.("aria-disabled") !== "true",
+    );
+    if (valid.length === 0) return 0;
+
+    if (!isEnabled() || isReducedMotion() || valid.length === 1) {
+      let clicked = 0;
+      for (const el of valid) {
+        const res = await click(el, {
+          minDebounce: opts.minDebounce ?? 40,
+          mode: opts.mode || "click",
+          pin: opts.pin !== false,
+        });
+        if (res && res !== false) clicked++;
+        if (valid.length > 1) await sleep(8);
+      }
+      return clicked;
+    }
+
+    const mode = opts.mode || "click";
+    const myHideGen = hideGen;
+    const firstEl = valid[0];
+    await ensureInViewport(firstEl);
+
+    const anchorCursor = ensureCursor();
+    let originX = Number(anchorCursor?.dataset.x ?? 0);
+    let originY = Number(anchorCursor?.dataset.y ?? 0);
+    if (!anchorCursor?.classList.contains("is-visible")) {
+      const r0 = firstEl.getBoundingClientRect();
+      originX = r0.left + r0.width * 0.5 + 24;
+      originY = r0.top + r0.height * 0.5 + 20;
+    }
+
+    const staggerMs = opts.staggerMs ?? FX_TIMING.sequenceStaggerMs;
+    const glideMs = opts.glideMs ?? FX_TIMING.sequenceGlideMs;
+    const beatMs = opts.clickBeatMs ?? FX_TIMING.sequenceClickBeatMs;
+    const pinDurationMs = opts.pin === false ? 0 : (opts.pinDurationMs ?? 420);
+    const minDebounce = opts.minDebounce ?? 0;
+
+    const readyPromises = valid.map(async (el, idx) => {
+      if (idx > 0) await sleep(idx * staggerMs);
+      if (myHideGen !== hideGen || !el.isConnected) return null;
+      markSolvingActive();
+
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+
+      const jx = ((idx % 3) - 1) * 2;
+      const targetX = rect.left + rect.width * 0.5 + jx;
+      const targetY = rect.top + rect.height * 0.5;
+      const sx = originX + ((idx % 5) - 2) * 10;
+      const sy = originY + Math.min(28, idx * 4) + 14;
+
+      const agent = spawnAgentCursor(
+        sx,
+        sy,
+        mode,
+        "pointer",
+        glideMs + beatMs * valid.length + 500,
+      );
+      moveAgentCursor(agent, targetX, targetY, glideMs);
+      await sleep(Math.round(glideMs * 0.72));
+      return { el, agent, targetX, targetY };
+    });
+
+    let lastClickAt = 0;
+    let clickedCount = 0;
+    let lastPos = null;
+
+    for (let idx = 0; idx < valid.length; idx++) {
+      const slot = await readyPromises[idx].catch(() => null);
+      if (!slot) continue;
+      const { el, agent, targetX, targetY } = slot;
+      try {
+        if (myHideGen !== hideGen || !el.isConnected) continue;
+        const now = performance.now();
+        const gap = lastClickAt > 0 ? Math.max(0, beatMs - (now - lastClickAt)) : 0;
+        if (gap > 0) await sleep(gap);
+        if (myHideGen !== hideGen || !el.isConnected) continue;
+
+        const curRect = el.getBoundingClientRect();
+        if (curRect.width > 0 && curRect.height > 0 && agent?.isConnected) {
+          const lx = curRect.left + curRect.width * 0.5;
+          const ly = curRect.top + curRect.height * 0.5;
+          if (Math.hypot(lx - targetX, ly - targetY) > 10) {
+            moveAgentCursor(agent, lx, ly, 24);
+          }
+        }
+        pressAgentCursor(agent);
+        const hit = performSyncElementClick(el, mode, pinDurationMs, minDebounce);
+        if (hit) {
+          clickedCount++;
+          lastPos = hit;
+          lastClickAt = performance.now();
+        }
+      } finally {
+        despawnAgentCursor(agent, 110);
+      }
+    }
+
+    if (lastPos) {
+      moveCursorTo(lastPos.tx, lastPos.ty, mode, { glideMs: 40 });
+    }
+    return clickedCount;
+  }
+
+  async function clickMatchPairs(pairs, opts = {}) {
+    const validPairs = Array.isArray(pairs)
+      ? pairs.filter(
+          (p) =>
+            Array.isArray(p) &&
+            p.length === 2 &&
+            p[0] &&
+            p[1] &&
+            p[0] !== p[1] &&
+            p[0].isConnected &&
+            p[1].isConnected &&
+            !p[0].disabled &&
+            !p[1].disabled &&
+            p[0].getAttribute?.("aria-disabled") !== "true" &&
+            p[1].getAttribute?.("aria-disabled") !== "true",
+        )
+      : [];
+    if (validPairs.length === 0) return 0;
+
+    if (!isEnabled() || isReducedMotion() || validPairs.length === 1) {
+      let matched = 0;
+      for (const [leftEl, rightEl] of validPairs) {
+        const res1 = await click(leftEl, { minDebounce: 50, mode: "match", returnPin: true });
+        if (!res1?.clicked) continue;
+        await sleep(isEnabled() ? 28 : 10);
+        if (
+          rightEl.isConnected &&
+          !rightEl.disabled &&
+          rightEl.getAttribute?.("aria-disabled") !== "true"
+        ) {
+          spawnMatchLink(leftEl, rightEl);
+          const res2 = await click(rightEl, { minDebounce: 50, mode: "match" });
+          if (res2) matched++;
+        }
+        res1.pin?.release?.();
+        await sleep(isEnabled() ? 24 : 12);
+      }
+      return matched;
+    }
+
+    const myHideGen = hideGen;
+    const anchor = ensureCursor();
+    let originX = Number(anchor?.dataset.x ?? 0);
+    let originY = Number(anchor?.dataset.y ?? 0);
+    if (!anchor?.classList.contains("is-visible")) {
+      const r0 = validPairs[0][0].getBoundingClientRect();
+      originX = r0.left + r0.width * 0.5;
+      originY = r0.top + r0.height * 0.5 + 24;
+    }
+
+    const staggerMs = opts.staggerMs ?? FX_TIMING.matchPairStaggerMs;
+    const glideMs = opts.glideMs ?? FX_TIMING.matchPairGlideMs;
+    const beatMs = opts.clickBeatMs ?? FX_TIMING.matchPairClickBeatMs;
+    const gapMs = FX_TIMING.matchPairSettledGapMs;
+    const minDebounce = opts.minDebounce ?? 0;
+
+    const readyPairs = validPairs.map(async ([leftEl, rightEl], idx) => {
+      if (idx > 0) await sleep(idx * staggerMs);
+      if (myHideGen !== hideGen || !leftEl.isConnected || !rightEl.isConnected) return null;
+      markSolvingActive();
+
+      const r1 = leftEl.getBoundingClientRect();
+      const r2 = rightEl.getBoundingClientRect();
+      if (r1.width <= 0 || r2.width <= 0) return null;
+
+      const x1 = r1.left + r1.width * 0.5;
+      const y1 = r1.top + r1.height * 0.5;
+      const x2 = r2.left + r2.width * 0.5;
+      const y2 = r2.top + r2.height * 0.5;
+
+      const agentL = spawnAgentCursor(
+        originX + (idx % 2 === 0 ? -18 : 14),
+        originY + 18,
+        "match",
+        "pointer",
+        glideMs + validPairs.length * 140 + 500,
+      );
+      const agentR = spawnAgentCursor(
+        originX + 46,
+        originY + 26,
+        "match",
+        "pointer",
+        glideMs + validPairs.length * 140 + 500,
+      );
+      moveAgentCursor(agentL, x1, y1, glideMs);
+      moveAgentCursor(agentR, x2, y2, glideMs);
+      await sleep(Math.round(glideMs * 0.78));
+      return { leftEl, rightEl, agentL, agentR };
+    });
+
+    let matchedCount = 0;
+    let lastPos = null;
+
+    for (let idx = 0; idx < validPairs.length; idx++) {
+      const slot = await readyPairs[idx].catch(() => null);
+      if (!slot) continue;
+      const { leftEl, rightEl, agentL, agentR } = slot;
+      try {
+        if (myHideGen !== hideGen || !leftEl.isConnected || !rightEl.isConnected) continue;
+        pressAgentCursor(agentL);
+        const hit1 = performSyncElementClick(leftEl, "match", 240, minDebounce);
+        if (!hit1) continue;
+
+        await sleep(beatMs);
+        if (myHideGen !== hideGen || !rightEl.isConnected) continue;
+
+        spawnMatchLink(leftEl, rightEl);
+        pressAgentCursor(agentR);
+        const hit2 = performSyncElementClick(rightEl, "match", 240, minDebounce);
+        if (hit2) {
+          matchedCount++;
+          lastPos = hit2;
+        }
+        await sleep(gapMs);
+      } finally {
+        despawnAgentCursor(agentL, 80);
+        despawnAgentCursor(agentR, 110);
+      }
+    }
+
+    if (lastPos) {
+      moveCursorTo(lastPos.tx, lastPos.ty, "match", { glideMs: 40 });
+    }
+    return matchedCount;
   }
 
   function setReactInputValue(el, value) {
@@ -1179,6 +1439,120 @@
     return { x, y, topY: wrapRect.top };
   }
 
+  function splitTypingSegments(str) {
+    const raw = str.match(/\S+\s*/g) || [str];
+    const maxSegments = 6;
+    if (raw.length <= maxSegments) return raw;
+
+    const merged = [];
+    const chunkSize = Math.ceil(raw.length / maxSegments);
+    for (let i = 0; i < raw.length; i += chunkSize) {
+      merged.push(raw.slice(i, i + chunkSize).join(""));
+    }
+    return merged;
+  }
+
+  async function runSegmentTypingAgents(el, wrap, str, applyChunkFn) {
+    const haloHandle = startTypingHalo(el);
+    el.focus();
+
+    const segments = splitTypingSegments(str);
+    const myHideGen = hideGen;
+    const multiAgent = segments.length > 1 && !isReducedMotion();
+    const startPos = computeCaretPosition(el, wrap, "");
+
+    let segEndPrefix = "";
+    const segmentMeta = segments.map((seg) => {
+      const segStart = segEndPrefix;
+      segEndPrefix += seg;
+      return {
+        seg,
+        segStart,
+        endPos: computeCaretPosition(el, wrap, segEndPrefix),
+      };
+    });
+
+    let livePrefix = "";
+    const perCharMs =
+      str.length > 48 ? 8 : str.length > 24 ? 10 : FX_TIMING.typingPerCharMs;
+
+    const readySegments = segmentMeta.map(async (meta, idx) => {
+      if (multiAgent && idx > 0) {
+        await sleep(idx * FX_TIMING.typingSegmentStaggerMs);
+      }
+      if (myHideGen !== hideGen || !el.isConnected) return null;
+
+      let agent = null;
+      if (multiAgent) {
+        const entryPos = computeCaretPosition(el, wrap, meta.segStart);
+        agent = spawnAgentCursor(
+          startPos.x - 10,
+          startPos.y + 18,
+          "typing",
+          "typing",
+          segments.length * 180 + 700,
+        );
+        moveAgentCursor(
+          agent,
+          entryPos.x,
+          entryPos.y,
+          FX_TIMING.typingSegmentGlideMs,
+        );
+        await sleep(Math.round(FX_TIMING.typingSegmentGlideMs * 0.55));
+      }
+      return { meta, agent };
+    });
+
+    for (let idx = 0; idx < segmentMeta.length; idx++) {
+      const slot = await readySegments[idx].catch(() => null);
+      if (!slot) continue;
+      const { meta, agent } = slot;
+      try {
+        if (myHideGen !== hideGen || !el.isConnected) continue;
+        const chars = Array.from(meta.seg);
+        const popLabel = meta.seg.trim();
+        if (popLabel) {
+          const popPos = computeCaretPosition(el, wrap, livePrefix);
+          spawnKeycapPopAt(popPos.x, popPos.topY, popLabel);
+        }
+        for (let c = 0; c < chars.length; c++) {
+          if (myHideGen !== hideGen || !el.isConnected) break;
+          const ch = chars[c];
+          livePrefix += ch;
+          markSolvingActive();
+
+          dispatchKeyPhase(el, "keydown", ch);
+          applyChunkFn(livePrefix, ch);
+          dispatchKeyPhase(el, "keyup", ch);
+
+          const pos = computeCaretPosition(el, wrap, livePrefix);
+          if (agent?.isConnected) {
+            moveAgentCursor(agent, pos.x, pos.y, 18);
+          }
+          if (idx === segments.length - 1 || !multiAgent) {
+            moveCursorTo(pos.x, pos.y, "typing", { glideMs: 18 });
+          }
+          if (!multiAgent && ch !== " " && (c % 2 === 0 || c === chars.length - 1)) {
+            spawnKeycapPopAt(pos.x, pos.topY, ch);
+          }
+
+          if (c < chars.length - 1) {
+            await sleep(jitter(perCharMs, 3));
+          }
+        }
+      } finally {
+        despawnAgentCursor(agent, 60);
+      }
+    }
+
+    if (segmentMeta.length > 0) {
+      const endPos = segmentMeta[segmentMeta.length - 1].endPos;
+      moveCursorTo(endPos.x, endPos.y, "typing", { glideMs: 28 });
+    }
+    await sleep(16);
+    endTypingHalo(haloHandle);
+  }
+
   async function typewriteInput(el, value) {
     if (!el || value == null) return;
     const str = String(value);
@@ -1199,50 +1573,23 @@
     const rect = el.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       const startPos = computeCaretPosition(el, wrap, "");
-      const glideMs = moveCursorTo(startPos.x, startPos.y, "click");
-      if (glideMs > 0) await sleep(Math.max(30, glideMs - 12));
+      const glideMs = moveCursorTo(startPos.x, startPos.y, "click", { glideMs: 56 });
+      if (glideMs > 0) await sleep(Math.max(22, Math.round(glideMs * 0.72)));
       if (!el.isConnected || el.disabled) return;
       pulsePress();
-      spawnClickMitosis(startPos.x, startPos.y, "click");
-      moveCursorTo(startPos.x, startPos.y, "typing", {
-        glideMs: 36,
-        echoes: false,
-      });
+      spawnClickRing(startPos.x, startPos.y, "click");
+      moveCursorTo(startPos.x, startPos.y, "typing", { glideMs: 24 });
     }
 
-    const haloHandle = startTypingHalo(el);
-    el.focus();
-
-    const chars = Array.from(str);
-    const perCharMs = chars.length > 36 ? 16 : chars.length > 18 ? 24 : 34;
-    let prefix = "";
-
-    for (let idx = 0; idx < chars.length; idx++) {
-      if (!el.isConnected || el.disabled) break;
-      const ch = chars[idx];
-      prefix += ch;
-      markSolvingActive();
-
-      dispatchKeyPhase(el, "keydown", ch);
+    await runSegmentTypingAgents(el, wrap, str, (prefix) => {
+      if (el.disabled) return;
       setReactInputValue(el, prefix);
       try {
         if (typeof el.setSelectionRange === "function") {
           el.setSelectionRange(prefix.length, prefix.length);
         }
       } catch {}
-      dispatchKeyPhase(el, "keyup", ch);
-
-      const pos = computeCaretPosition(el, wrap, prefix);
-      moveCursorTo(pos.x, pos.y, "typing", { glideMs: 26, echoes: false });
-      spawnKeycapPopAt(pos.x, pos.topY, ch);
-
-      if (idx < chars.length - 1) {
-        await sleep(jitter(perCharMs, 6));
-      }
-    }
-
-    await sleep(32);
-    endTypingHalo(haloHandle);
+    });
   }
 
   async function typewriteContentEditable(el, value) {
@@ -1280,45 +1627,15 @@
     const rect = el.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       const startPos = computeCaretPosition(el, wrap, "");
-      const glideMs = moveCursorTo(startPos.x, startPos.y, "click");
-      if (glideMs > 0) await sleep(Math.max(30, glideMs - 12));
+      const glideMs = moveCursorTo(startPos.x, startPos.y, "click", { glideMs: 56 });
+      if (glideMs > 0) await sleep(Math.max(22, Math.round(glideMs * 0.72)));
       if (!el.isConnected) return;
       pulsePress();
-      spawnClickMitosis(startPos.x, startPos.y, "click");
-      moveCursorTo(startPos.x, startPos.y, "typing", {
-        glideMs: 36,
-        echoes: false,
-      });
+      spawnClickRing(startPos.x, startPos.y, "click");
+      moveCursorTo(startPos.x, startPos.y, "typing", { glideMs: 24 });
     }
 
-    const haloHandle = startTypingHalo(el);
-    el.focus();
-
-    const chars = Array.from(str);
-    const perCharMs = chars.length > 36 ? 16 : chars.length > 18 ? 24 : 34;
-    let prefix = "";
-
-    for (let idx = 0; idx < chars.length; idx++) {
-      if (!el.isConnected) break;
-      const ch = chars[idx];
-      prefix += ch;
-      markSolvingActive();
-
-      dispatchKeyPhase(el, "keydown", ch);
-      applyEditable(prefix, ch);
-      dispatchKeyPhase(el, "keyup", ch);
-
-      const pos = computeCaretPosition(el, wrap, prefix);
-      moveCursorTo(pos.x, pos.y, "typing", { glideMs: 26, echoes: false });
-      spawnKeycapPopAt(pos.x, pos.topY, ch);
-
-      if (idx < chars.length - 1) {
-        await sleep(jitter(perCharMs, 6));
-      }
-    }
-
-    await sleep(32);
-    endTypingHalo(haloHandle);
+    await runSegmentTypingAgents(el, wrap, str, applyEditable);
   }
 
   function findTarget(targetId) {
@@ -1364,6 +1681,20 @@
         } else {
           sendBridgeResponse({ id: req.id, clicked: Boolean(result) });
         }
+      } else if (req.action === "clickSequence") {
+        const list = Array.isArray(req.targetIds)
+          ? req.targetIds.map((id) => findTarget(id)).filter(Boolean)
+          : [];
+        const count = await clickSequence(list, req.opts || {});
+        sendBridgeResponse({ id: req.id, count, clicked: count > 0 });
+      } else if (req.action === "clickMatchPairs") {
+        const pairList = Array.isArray(req.pairIds)
+          ? req.pairIds
+              .map(([a, b]) => [findTarget(a), findTarget(b)])
+              .filter(([a, b]) => a && b)
+          : [];
+        const matched = await clickMatchPairs(pairList, req.opts || {});
+        sendBridgeResponse({ id: req.id, matched });
       } else if (req.action === "typewriteInput") {
         await typewriteInput(el1, req.value);
         sendBridgeResponse({ id: req.id, ok: true });
@@ -1393,7 +1724,8 @@
     ensureCursor,
     moveCursorTo,
     pulsePress,
-    spawnClickMitosis,
+    spawnClickRing,
+    spawnClickMitosis: spawnClickRing,
     spawnTargetPin,
     spawnTargetHighlight,
     fadeNonConfirmSelectionFx,
@@ -1409,6 +1741,8 @@
     typewriteInput,
     typewriteContentEditable,
     click,
+    clickSequence,
+    clickMatchPairs,
     hideVisuals,
     _buildPointerSvg: buildPointerSvg,
     _buildTypingGlyphSvg: buildTypingGlyphSvg,

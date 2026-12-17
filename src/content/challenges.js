@@ -127,6 +127,41 @@
     return opts.returnPin ? { clicked: true, pin: null } : true;
   }
 
+  async function botClickSequence(elements, opts = {}) {
+    const fx = getFx();
+    if (fx?.clickSequence) {
+      return await fx.clickSequence(elements, opts);
+    }
+    let count = 0;
+    for (const el of elements || []) {
+      const clicked = await botClick(el, opts);
+      if (clicked) count++;
+      await sleep(10);
+    }
+    return count;
+  }
+
+  async function botClickMatchPairs(pairs, opts = {}) {
+    const fx = getFx();
+    if (fx?.clickMatchPairs) {
+      return await fx.clickMatchPairs(pairs, opts);
+    }
+    let matched = 0;
+    for (const [leftEl, rightEl] of pairs || []) {
+      const first = await botClick(leftEl, { minDebounce: 60, mode: "match", returnPin: true });
+      await sleep(16);
+      if (first?.clicked && isButtonEnabled(rightEl)) {
+        spawnMatchLink(leftEl, rightEl);
+        if (await botClick(rightEl, { minDebounce: 60, mode: "match" })) {
+          matched++;
+        }
+      }
+      first?.pin?.release?.();
+      await sleep(16);
+    }
+    return matched;
+  }
+
   // Text normalization helpers
   function getTokenText(btn) {
     if (!btn) return "";
@@ -235,6 +270,18 @@
   }
 
   // Challenge detection & React fiber lookup
+  function getWrapperOpacity(el) {
+    if (!el) return 1;
+    const wrapper = el.parentElement || el;
+    const op = parseFloat(window.getComputedStyle(wrapper).opacity || "1");
+    return Number.isNaN(op) ? 1 : op;
+  }
+
+  function isChallengeTransitioning(el) {
+    if (!el) return false;
+    return getWrapperOpacity(el) < 0.85;
+  }
+
   function getActiveChallengeEl() {
     // Match challenge containers, not inner controls
     const all = Array.from(
@@ -243,26 +290,39 @@
       ),
     );
     if (all.length === 0) return null;
-    if (all.length === 1) return all[0];
 
+    const candidates = [];
     for (const el of all) {
       const wrapper = el.parentElement || el;
       const style = window.getComputedStyle(wrapper);
+      const opacity = parseFloat(style.opacity || "1");
       if (
-        style.opacity === "0" ||
+        style.display === "none" ||
+        opacity < 0.5 ||
         style.visibility === "hidden" ||
         style.pointerEvents === "none"
       ) {
         continue;
       }
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
 
       const activeControls = el.querySelector(
         'button:not(:disabled):not([aria-disabled="true"]), input:not(:disabled), textarea:not(:disabled), [contenteditable="true"], [data-test="challenge-choice"], [data-test="challenge-choice-card"], [role="radio"], [role="checkbox"]',
       );
-      if (activeControls) return el;
+      candidates.push({ el, opacity, hasControls: Boolean(activeControls) });
     }
 
-    return all.find(isVisibleElement) || all[0];
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => {
+        if (b.hasControls !== a.hasControls) return b.hasControls ? 1 : -1;
+        return b.opacity - a.opacity;
+      });
+      return candidates[0].el;
+    }
+
+    if (all.length === 1 && isVisibleElement(all[0])) return all[0];
+    return all.find(isVisibleElement) || null;
   }
 
   function hasBlameBannerVisible() {
@@ -403,8 +463,9 @@
 
         const visited = new Set();
         const subQueue = [startFiber];
-        while (subQueue.length > 0 && visited.size < 2500) {
-          const node = subQueue.shift();
+        let subHead = 0;
+        while (subHead < subQueue.length && visited.size < 2500) {
+          const node = subQueue[subHead++];
           if (!node || visited.has(node)) continue;
           visited.add(node);
 
@@ -417,6 +478,8 @@
       }
     }
 
+    if (!startEl) return null;
+
     const root = document.querySelector("#root");
     if (!root) return null;
 
@@ -427,9 +490,10 @@
 
     const visited = new Set();
     const queue = [root[rootFiberKey]];
+    let head = 0;
 
-    while (queue.length > 0 && visited.size < 12000) {
-      const node = queue.shift();
+    while (head < queue.length && visited.size < 4500) {
+      const node = queue[head++];
       if (!node || visited.has(node)) continue;
       visited.add(node);
 
@@ -557,6 +621,9 @@
   }
 
   // Next / Continue helpers
+  const CHECK_BUTTON_REGEX =
+    /^(check|sprawdź|prüfen|comprobar|vérifier|verifica|verificar|kontrol|proveri|проверить|確認|확인|检查)$/i;
+
   const SAFE_NEXT_DATA_TESTS = [
     '[data-test="player-next"]',
     '[data-test="secondary-continue-button"]',
@@ -573,6 +640,7 @@
     '[data-test="notification-drawer-no-thanks-button"]',
     '[data-test="practice-reminder-no-thanks"]',
     '[data-test="streak-freeze-no-thanks"]',
+    '[data-test="create-profile-later"]',
   ];
 
   const SAFE_NEXT_TEXTS = new Set([
@@ -593,6 +661,8 @@
     "claim",
     "claim xp",
     "got it",
+    "later",
+    "później",
     "no thanks",
     "no, thanks",
     "skip for now",
@@ -615,7 +685,14 @@
   function findNextButton(hasActiveChallenge = false) {
     for (const sel of SAFE_NEXT_DATA_TESTS) {
       const btn = document.querySelector(sel);
-      if (isButtonEnabled(btn)) return btn;
+      if (!isButtonEnabled(btn)) continue;
+      if (sel === '[data-test="player-next"]' && hasActiveChallenge) {
+        const label = normToken(btn.innerText || btn.textContent || "");
+        if (CHECK_BUTTON_REGEX.test(label) || !SAFE_NEXT_TEXTS.has(label)) {
+          continue;
+        }
+      }
+      return btn;
     }
 
     const candidateButtons = Array.from(document.querySelectorAll("button"));
@@ -646,6 +723,7 @@
           return false;
         }
         const text = normToken(btn.innerText || btn.textContent || "");
+        if (CHECK_BUTTON_REGEX.test(text)) return false;
         return SAFE_NEXT_TEXTS.has(text);
       }) || null
     );
@@ -660,12 +738,12 @@
   }
 
   async function clickCheckAndContinue() {
-    await sleep(isFxEnabled() ? 115 : 18);
+    await sleep(isFxEnabled() ? 45 : 14);
 
     const checkBtn = document.querySelector('[data-test="player-next"]');
     if (!isButtonEnabled(checkBtn)) {
       await clickNext(false, {
-        minDebounce: 70,
+        minDebounce: 50,
         mode: "confirm",
         clearSelection: true,
       });
@@ -675,15 +753,15 @@
     const beforeLabel = normToken(checkBtn.innerText || checkBtn.textContent || "");
     const hadBlameBefore = hasBlameBannerVisible();
     const clickedCheck = await botClick(checkBtn, {
-      minDebounce: 70,
+      minDebounce: 50,
       mode: "confirm",
       clearSelection: hadBlameBefore,
     });
     if (!clickedCheck || hadBlameBefore) return;
 
-    const deadline = Date.now() + 480;
+    const deadline = Date.now() + 420;
     while (Date.now() < deadline) {
-      await sleep(30);
+      await sleep(24);
       const nextBtn = document.querySelector('[data-test="player-next"]');
       if (!isButtonEnabled(nextBtn)) continue;
 
@@ -694,9 +772,9 @@
         (beforeLabel && labelNow && labelNow !== beforeLabel);
 
       if (flipped) {
-        await sleep(isFxEnabled() ? 80 : 15);
+        await sleep(isFxEnabled() ? 45 : 12);
         await botClick(nextBtn, {
-          minDebounce: 55,
+          minDebounce: 45,
           mode: "confirm",
           clearSelection: true,
         });
@@ -744,11 +822,13 @@
       .filter(Boolean);
     if (tokens.length === 0) return false;
 
+    const { buttons } = getEnabledBankButtons(scope);
+    if (buttons.length === 0) return false;
+
     const usedButtons = new Set();
-    let clickedAny = false;
+    const chosenButtons = [];
 
     for (const token of tokens) {
-      const { buttons } = getEnabledBankButtons(scope);
       const pool = buttons.filter((b) => !usedButtons.has(b));
       const wantNorm = normToken(token);
       const wantClean = cleanToken(token);
@@ -762,17 +842,13 @@
 
       if (match) {
         usedButtons.add(match);
-        await botClick(match, { minDebounce: 80, mode, pin: true });
-        clickedAny = true;
-        if (isFxEnabled()) {
-          await sleep(jitter(delayBase, 14));
-        } else {
-          await sleep(14);
-        }
+        chosenButtons.push(match);
       }
     }
 
-    return clickedAny;
+    if (chosenButtons.length === 0) return false;
+    await botClickSequence(chosenButtons, { minDebounce: 50, mode, pin: true });
+    return true;
   }
 
   async function tapSolutionGreedyFromBank(scope, solutionText, mode = "click") {
@@ -816,14 +892,14 @@
 
     if (chosenOrder.length === 0) return false;
 
-    for (const btn of chosenOrder) {
-      await botClick(btn, { minDebounce: 80, mode, pin: true });
-      await sleep(isFxEnabled() ? jitter(36, 14) : 14);
-    }
+    await botClickSequence(chosenOrder, { minDebounce: 50, mode, pin: true });
     return true;
   }
 
   // Challenge solvers
+  const SPEAK_ONLY_SKIP_REGEX =
+    /can.?t speak|nie mog[eę].*m[oó]wi|kann.*sprechen|no puedo hablar|ne peux pas parler|non posso parlare|n[aã]o posso falar|kan niet spreken|не могу говорить|konuşamıyorum|話せません|말할 수 없|现在无法说/i;
+
   const SKIP_AUDIO_OR_SPEAK_REGEX =
     /can.?t speak|can.?t listen|nie mog[eę].*m[oó]wi|nie mog[eę].*s[łl]ucha|kann.*sprechen|kann.*h[oö]ren|no puedo hablar|no puedo escuchar|ne peux pas parler|ne peux pas [eé]couter|non posso parlare|non posso ascoltare|n[aã]o posso falar|n[aã]o posso ouvir|kan niet spreken|kan niet luisteren|не могу говорить|не могу слушать|konuşamıyorum|dinleyemiyorum|話せません|聞けません|말할 수 없|들을 수 없|现在无法说|现在无法听/i;
 
@@ -845,20 +921,20 @@
     const skipBtn = findSkipControlButton();
     if (!isButtonEnabled(skipBtn)) return false;
 
+    const scopeDt = scope?.getAttribute?.("data-test") || "";
+    const hasVisibleSpeakControl = Boolean(
+      Array.from(
+        scope?.querySelectorAll?.('[data-test="challenge-speak-button"]') || [],
+      ).some(isVisibleElement),
+    );
     const isSpeakChallenge =
       chType === "speak" ||
       chType === "listenSpeak" ||
-      Boolean(
-        scope.querySelector?.(
-          '[data-test*="challenge-speak"], [data-test*="challenge-listenSpeak"], [data-test="challenge-speak-button"]',
-        ),
-      ) ||
-      Boolean(
-        document.querySelector(
-          '[data-test*="challenge-speak"], [data-test*="challenge-listenSpeak"], [data-test="challenge-speak-button"]',
-        ),
-      ) ||
-      SKIP_AUDIO_OR_SPEAK_REGEX.test(skipBtn.innerText || skipBtn.textContent || "");
+      scopeDt.includes("challenge-speak") ||
+      scopeDt.includes("challenge-listenSpeak") ||
+      hasVisibleSpeakControl ||
+      (!chType &&
+        SPEAK_ONLY_SKIP_REGEX.test(skipBtn.innerText || skipBtn.textContent || ""));
 
     if (!isSpeakChallenge) return false;
 
@@ -871,10 +947,15 @@
 
   async function solveCharacterTrace(ch, scope) {
     const chType = getChallengeType(ch);
-    const isTraceDom = Boolean(
-      scope?.querySelector?.('[data-test*="challenge-characterTrace"], canvas') ||
-        document.querySelector('[data-test*="challenge-characterTrace"]'),
-    );
+    const scopeDt = scope?.getAttribute?.("data-test") || "";
+    const isTraceDom =
+      scopeDt.includes("challenge-characterTrace") ||
+      Boolean(
+        Array.from(
+          scope?.querySelectorAll?.('[data-test*="challenge-characterTrace"]') ||
+            [],
+        ).some(isVisibleElement),
+      );
     if (chType !== "characterTrace" && !isTraceDom) return false;
     const skipBtn = document.querySelector('[data-test="player-skip"]');
     if (isButtonEnabled(skipBtn)) {
@@ -1006,18 +1087,15 @@
     }
 
     if (Array.isArray(ch.correctIndices) && ch.correctIndices.length > 0) {
-      let acted = false;
-      for (const idx of ch.correctIndices) {
-        const target = choices[idx];
-        if (target) {
-          if (!isAlreadySelected(target)) {
-            await botClick(target, { pin: true });
-            await sleep(isFxEnabled() ? jitter(40, 12) : 14);
-          }
-          acted = true;
-        }
+      const targets = ch.correctIndices
+        .map((idx) => choices[idx])
+        .filter((t) => t && !isAlreadySelected(t));
+      const actedAny = ch.correctIndices.some((idx) => Boolean(choices[idx]));
+      if (targets.length > 0) {
+        await botClickSequence(targets, { minDebounce: 50, pin: true });
+        return true;
       }
-      if (acted) return true;
+      if (actedAny) return true;
     }
 
     const candidateAnswers = [];
@@ -1263,13 +1341,14 @@
           }
         }
       }
-      for (const idx of ch.correctIndices) {
-        if (btns[idx]) {
-          await botClick(btns[idx], { pin: true });
-          await sleep(isFxEnabled() ? jitter(40, 14) : 14);
-        }
+      const selectedBtns = ch.correctIndices
+        .map((idx) => btns[idx])
+        .filter(Boolean);
+      if (selectedBtns.length > 0) {
+        await botClickSequence(selectedBtns, { minDebounce: 50, pin: true });
+        return true;
       }
-      return true;
+      return false;
     }
 
     const tokens =
@@ -1393,37 +1472,26 @@
       groups.get(dt).push(btn);
     }
 
-    let matched = false;
+    const pairs = [];
     let showedListenFx = false;
     for (const pairBtns of groups.values()) {
-      if (pairBtns.length === 2) {
-        if (!isButtonEnabled(pairBtns[0]) || !isButtonEnabled(pairBtns[1])) {
-          continue;
-        }
+      if (
+        pairBtns.length === 2 &&
+        isButtonEnabled(pairBtns[0]) &&
+        isButtonEnabled(pairBtns[1])
+      ) {
         if (!showedListenFx) {
           showedListenFx = true;
           spawnAudioListenFx(scope);
         }
-        const t = Date.now();
-        pairBtns[0]._cerolingoMatchedAt = t;
-        pairBtns[1]._cerolingoMatchedAt = t;
-        const firstClick = await botClick(pairBtns[0], {
-          minDebounce: 80,
-          mode: "match",
-          returnPin: true,
-        });
-        await sleep(isFxEnabled() ? jitter(44, 14) : 16);
-        if (firstClick?.clicked && isButtonEnabled(pairBtns[1])) {
-          matched = true;
-          spawnMatchLink(pairBtns[0], pairBtns[1]);
-          await botClick(pairBtns[1], { minDebounce: 80, mode: "match" });
-        }
-        firstClick?.pin?.release?.();
-        await sleep(isFxEnabled() ? jitter(60, 16) : 20);
+        pairBtns[0]._cerolingoMatchedAt = now;
+        pairBtns[1]._cerolingoMatchedAt = now;
+        pairs.push([pairBtns[0], pairBtns[1]]);
       }
     }
 
-    return matched;
+    if (pairs.length === 0) return false;
+    return (await botClickMatchPairs(pairs)) > 0;
   }
 
   async function solveMatch(ch, scope) {
@@ -1431,7 +1499,8 @@
     if (!ch || !Array.isArray(ch.pairs)) return false;
 
     const matchedInPass = new Set();
-    let matched = false;
+    const pairQueue = [];
+    const now = Date.now();
 
     for (const pair of ch.pairs) {
       const leftWords = [
@@ -1458,7 +1527,6 @@
 
       if (allWords.length < 2) continue;
 
-      const now = Date.now();
       const available = Array.from(
         scope.querySelectorAll(
           'button[data-test*="-challenge-tap-token"]:not([disabled]):not([aria-disabled="true"])',
@@ -1495,28 +1563,16 @@
       }
 
       if (btn1 && btn2) {
-        const t = Date.now();
-        btn1._cerolingoMatchedAt = t;
-        btn2._cerolingoMatchedAt = t;
+        btn1._cerolingoMatchedAt = now;
+        btn2._cerolingoMatchedAt = now;
         matchedInPass.add(btn1);
         matchedInPass.add(btn2);
-        const firstClick = await botClick(btn1, {
-          minDebounce: 80,
-          mode: "match",
-          returnPin: true,
-        });
-        await sleep(isFxEnabled() ? jitter(44, 14) : 16);
-        if (firstClick?.clicked && isButtonEnabled(btn2)) {
-          matched = true;
-          spawnMatchLink(btn1, btn2);
-          await botClick(btn2, { minDebounce: 80, mode: "match" });
-        }
-        firstClick?.pin?.release?.();
-        await sleep(isFxEnabled() ? jitter(60, 16) : 20);
+        pairQueue.push([btn1, btn2]);
       }
     }
 
-    return matched;
+    if (pairQueue.length === 0) return false;
+    return (await botClickMatchPairs(pairQueue)) > 0;
   }
 
   // Main loop
@@ -1727,6 +1783,14 @@
     return false;
   }
 
+  async function solveStreakGoal() {
+    const goalOption = document.querySelector('[data-test="streak-goal-option"]');
+    if (!goalOption || !isVisibleElement(goalOption)) return false;
+    await botClick(goalOption, { pin: true });
+    await clickCheckAndContinue();
+    return true;
+  }
+
   async function handleChallengeStep() {
     if (localStorage.getItem("autoSolver") === "false") {
       hideBotVisuals();
@@ -1759,6 +1823,14 @@
     }
 
     const activeEl = getActiveChallengeEl();
+    const loadingEl = document.querySelector('[data-test="loading-screen"]');
+    if (!activeEl && loadingEl && isVisibleElement(loadingEl)) {
+      return;
+    }
+    if (activeEl && isChallengeTransitioning(activeEl)) {
+      return;
+    }
+
     const sig = getChallengeSignature(activeEl);
     const now = Date.now();
     if (sig !== lastSignature) {
@@ -1805,6 +1877,10 @@
     isSolvingChallenge = true;
     solvingStartedAt = now;
     try {
+      if (!activeEl && (await solveStreakGoal())) {
+        return;
+      }
+
       const scope = activeEl || document;
       const ch = getChallenge(activeEl);
       const solved = await withTimeout(

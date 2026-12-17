@@ -63,53 +63,6 @@
   }
 }
 
-@keyframes cerolingoMiniBurst {
-  0% {
-    opacity: 0;
-    transform: translate(-3px, -2.4px) scale(0.32) rotate(0deg);
-  }
-  24% {
-    opacity: 0.98;
-    transform: translate(
-        calc(var(--mini-dx, 0px) * 0.85 - 3px),
-        calc(var(--mini-dy, 0px) * 0.85 - 2.4px)
-      )
-      scale(calc(var(--mini-scale, 0.74) * 1.06))
-      rotate(var(--mini-rot, 0deg));
-  }
-  60% {
-    opacity: 0.94;
-    transform: translate(
-        calc(var(--mini-dx, 0px) - 3px),
-        calc(var(--mini-dy, 0px) - 2.4px)
-      )
-      scale(var(--mini-scale, 0.74))
-      rotate(var(--mini-rot, 0deg));
-  }
-  100% {
-    opacity: 0;
-    transform: translate(
-        calc(var(--mini-dx, 0px) * 1.16 - 3px),
-        calc(var(--mini-dy, 0px) * 1.16 - 2.4px)
-      )
-      scale(0.3)
-      rotate(var(--mini-rot, 0deg));
-  }
-}
-
-@keyframes cerolingoMiniTrail {
-  0% {
-    opacity: 0.8;
-    transform: translate(-3px, -2.4px) scale(var(--mini-scale, 0.74))
-      rotate(var(--mini-rot, 0deg));
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-3px, -2.4px) scale(0.28)
-      rotate(var(--mini-rot, 0deg));
-  }
-}
-
 @keyframes cerolingoMiniPin {
   0% {
     opacity: 0;
@@ -216,6 +169,7 @@
 body.cerolingo-no-fx #cerolingoVirtualCursor,
 body.cerolingo-no-fx #cerolingoSolvingBar,
 body.cerolingo-no-fx .cerolingo-fx-mini,
+body.cerolingo-no-fx .cerolingo-agent-cursor,
 body.cerolingo-no-fx .cerolingo-fx-pin,
 body.cerolingo-no-fx .cerolingo-fx-ring,
 body.cerolingo-no-fx .cerolingo-fx-keycap,
@@ -230,6 +184,7 @@ body.cerolingo-no-fx .cerolingo-bot-typing {
 
 @media (prefers-reduced-motion: reduce) {
   .cerolingo-fx-mini,
+  .cerolingo-agent-cursor,
   .cerolingo-fx-pin,
   .cerolingo-fx-ring {
     display: none !important;
@@ -667,13 +622,53 @@ body:not(.cerolingo-no-fx)
   stroke-width: 3.0 !important;
 }
 
-body:not(.cerolingo-no-fx) .cerolingo-fx-mini-burst {
-  animation: cerolingoMiniBurst 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+/* Active pipelined mini-agent cursors */
+body:not(.cerolingo-no-fx) .cerolingo-agent-cursor {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 2147482994 !important;
+  pointer-events: none !important;
+  width: 22px !important;
+  height: 22px !important;
+  margin-left: -3.2px !important;
+  margin-top: -2.6px !important;
+  transform-origin: 3.2px 2.6px !important;
+  opacity: 0 !important;
+  will-change: transform, opacity !important;
+  transition-property: transform, opacity !important;
+  transition-timing-function:
+    cubic-bezier(0.16, 1, 0.3, 1), cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
-body:not(.cerolingo-no-fx) .cerolingo-fx-mini-trail {
-  z-index: 2147482965 !important;
-  animation: cerolingoMiniTrail 290ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+body:not(.cerolingo-no-fx) .cerolingo-agent-cursor.is-visible {
+  opacity: 1 !important;
+}
+
+body:not(.cerolingo-no-fx) .cerolingo-agent-cursor .cerolingo-mini-svg {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+body:not(.cerolingo-no-fx) .cerolingo-agent-cursor.cerolingo-agent-typing {
+  width: 22px !important;
+  height: 22px !important;
+  margin-left: -11px !important;
+  margin-top: -11px !important;
+  transform-origin: 11px 11px !important;
+}
+
+body:not(.cerolingo-no-fx) .cerolingo-mini-typing-svg {
+  display: block !important;
+  width: 22px !important;
+  height: 22px !important;
+  overflow: visible !important;
+}
+
+body:not(.cerolingo-no-fx)
+  .cerolingo-agent-cursor.is-pressing
+  .cerolingo-tactile-face {
+  transform: translateY(1.4px) !important;
 }
 
 body:not(.cerolingo-no-fx) .cerolingo-fx-pin {
@@ -762,8 +757,12 @@ body:not(.cerolingo-no-fx) .cerolingo-fx-keycap {
   z-index: 2147482990 !important;
   pointer-events: none !important;
   min-width: 24px !important;
+  max-width: 96px !important;
   height: 24px !important;
   padding: 0 7px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   border-radius: 8px !important;
   display: flex !important;
   align-items: center !important;

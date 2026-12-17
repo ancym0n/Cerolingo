@@ -49,6 +49,41 @@ async function storyClick(el, opts = {}) {
   return opts.returnPin ? { clicked: true, pin: null } : true;
 }
 
+async function storyClickSequence(elements, opts = {}) {
+  const fx = getFx();
+  if (fx?.clickSequence) {
+    return await fx.clickSequence(elements, opts);
+  }
+  let count = 0;
+  for (const el of elements || []) {
+    const clicked = await storyClick(el, opts);
+    if (clicked) count++;
+    await storySleep(12);
+  }
+  return count;
+}
+
+async function storyClickMatchPairs(pairs, opts = {}) {
+  const fx = getFx();
+  if (fx?.clickMatchPairs) {
+    return await fx.clickMatchPairs(pairs, opts);
+  }
+  let matched = 0;
+  for (const [btn1, btn2] of pairs || []) {
+    const first = await storyClick(btn1, { minDebounce: 60, mode: "match", returnPin: true });
+    await storySleep(16);
+    if (first?.clicked && isElementActiveInStory(btn2)) {
+      storySpawnMatchLink(btn1, btn2);
+      if (await storyClick(btn2, { minDebounce: 60, mode: "match" })) {
+        matched++;
+      }
+    }
+    first?.pin?.release?.();
+    await storySleep(18);
+  }
+  return matched;
+}
+
 async function storyTypewriteInput(el, value) {
   const fx = getFx();
   if (fx?.typewriteInput) {
@@ -838,26 +873,28 @@ async function autoAnswerBot(url) {
           const blankWords = getInlineBlankTargetWords(wordBank);
           if (blankWords.length === 0) return false;
 
-          let clicked = false;
+          const livePool = getTapTokenElements(wordBank).filter(
+            (btn) =>
+              !btn.disabled &&
+              btn.getAttribute("aria-disabled") !== "true" &&
+              isElementActiveInStory(btn) &&
+              Date.now() - (btn._cerolingoTapClickedAt || 0) >= 320,
+          );
+          const usedBtns = new Set();
+          const targets = [];
+          const nowTs = Date.now();
           for (const word of blankWords) {
-            const livePool = getTapTokenElements(wordBank).filter(
-              (btn) =>
-                !btn.disabled &&
-                btn.getAttribute("aria-disabled") !== "true" &&
-                isElementActiveInStory(btn) &&
-                Date.now() - (btn._cerolingoTapClickedAt || 0) >= 320,
-            );
-            const targetBtn = livePool.find((btn) =>
-              doesButtonMatchStoryAnswer(btn, word),
+            const targetBtn = livePool.find(
+              (btn) => !usedBtns.has(btn) && doesButtonMatchStoryAnswer(btn, word),
             );
             if (targetBtn) {
-              targetBtn._cerolingoTapClickedAt = Date.now();
-              clicked = true;
-              await storyClick(targetBtn, { minDebounce: 80, pin: true });
-              await storySleep(isStoryFxEnabled() ? storyJitter(45, 14) : 18);
+              usedBtns.add(targetBtn);
+              targetBtn._cerolingoTapClickedAt = nowTs;
+              targets.push(targetBtn);
             }
           }
-          return clicked;
+          if (targets.length === 0) return false;
+          return (await storyClickSequence(targets, { minDebounce: 60, pin: true })) > 0;
         };
 
         const tryGapFill = async () => {
@@ -880,22 +917,25 @@ async function autoAnswerBot(url) {
           );
           const targets = scopedGF ? scopedGF.correct : answerGF;
 
-          let clicked = false;
+          const usedBtns = new Set();
+          const matchedBtns = [];
+          const nowTs = Date.now();
           for (const ans of targets) {
             const targetBtn = pool.find(
               (btn) =>
-                Date.now() - (btn._cerolingoTapClickedAt || 0) >= 320 &&
+                !usedBtns.has(btn) &&
+                nowTs - (btn._cerolingoTapClickedAt || 0) >= 320 &&
                 doesButtonMatchStoryAnswer(btn, ans),
             );
             if (targetBtn) {
-              targetBtn._cerolingoTapClickedAt = Date.now();
-              clicked = true;
-              await storyClick(targetBtn, { pin: true });
-              await storySleep(isStoryFxEnabled() ? storyJitter(38, 12) : 14);
+              usedBtns.add(targetBtn);
+              targetBtn._cerolingoTapClickedAt = nowTs;
+              matchedBtns.push(targetBtn);
               if (scopedGF && scopedGF.correct.length === 1) break;
             }
           }
-          return clicked;
+          if (matchedBtns.length === 0) return false;
+          return (await storyClickSequence(matchedBtns, { pin: true })) > 0;
         };
 
         const tryArrange = async () => {
@@ -929,31 +969,30 @@ async function autoAnswerBot(url) {
 
           if (!bestArrange) return false;
 
+          const livePool = (
+            wordBank ? getTapTokenElements(wordBank) : getTapTokenElements(document)
+          ).filter(
+            (cbtn) =>
+              !cbtn.disabled &&
+              cbtn.getAttribute("aria-disabled") !== "true" &&
+              isElementActiveInStory(cbtn) &&
+              Date.now() - (cbtn._cerolingoTapClickedAt || 0) >= 250,
+          );
           const used = new Set();
-          let clicked = false;
+          const chosen = [];
+          const nowTs = Date.now();
           for (const a of bestArrange) {
-            const livePool = (
-              wordBank ? getTapTokenElements(wordBank) : getTapTokenElements(document)
-            ).filter(
-              (cbtn) =>
-                !used.has(cbtn) &&
-                !cbtn.disabled &&
-                cbtn.getAttribute("aria-disabled") !== "true" &&
-                isElementActiveInStory(cbtn) &&
-                Date.now() - (cbtn._cerolingoTapClickedAt || 0) >= 250,
-            );
-            const targetBtn = livePool.find((cbtn) =>
-              doesButtonMatchStoryAnswer(cbtn, a),
+            const targetBtn = livePool.find(
+              (cbtn) => !used.has(cbtn) && doesButtonMatchStoryAnswer(cbtn, a),
             );
             if (targetBtn) {
               used.add(targetBtn);
-              targetBtn._cerolingoTapClickedAt = Date.now();
-              clicked = true;
-              await storyClick(targetBtn, { minDebounce: 80, pin: true });
-              await storySleep(isStoryFxEnabled() ? storyJitter(38, 12) : 14);
+              targetBtn._cerolingoTapClickedAt = nowTs;
+              chosen.push(targetBtn);
             }
           }
-          return clicked;
+          if (chosen.length === 0) return false;
+          return (await storyClickSequence(chosen, { minDebounce: 55, pin: true })) > 0;
         };
 
         const tryPointToPhrase = async () => {
@@ -974,51 +1013,39 @@ async function autoAnswerBot(url) {
         const tryMatch = async () => {
           if (answerM.length === 0 || challengeButtons.length < 2) return false;
           const matchedInPass = new Set();
-          let matchedAny = false;
+          const pairQueue = [];
+          const nowTs = Date.now();
+          const liveButtons = getTapTokenElements(document).filter(
+            (btn) =>
+              !btn.disabled &&
+              btn.getAttribute("aria-disabled") !== "true" &&
+              isElementActiveInStory(btn) &&
+              nowTs - (btn._cerolingoMatchedAt || 0) >= 750,
+          );
 
           for (const match of answerM) {
-            const liveButtons = getTapTokenElements(document).filter(
-              (btn) =>
-                !matchedInPass.has(btn) &&
-                !btn.disabled &&
-                btn.getAttribute("aria-disabled") !== "true" &&
-                isElementActiveInStory(btn) &&
-                Date.now() - (btn._cerolingoMatchedAt || 0) >= 750,
-            );
-            if (liveButtons.length < 2) break;
-
-            const btn1 = liveButtons.find((btn) =>
-              doesButtonMatchStoryAnswer(btn, match[0]),
+            const btn1 = liveButtons.find(
+              (btn) => !matchedInPass.has(btn) && doesButtonMatchStoryAnswer(btn, match[0]),
             );
             const btn2 = btn1
               ? liveButtons.find(
                   (btn) =>
-                    btn !== btn1 && doesButtonMatchStoryAnswer(btn, match[1]),
+                    !matchedInPass.has(btn) &&
+                    btn !== btn1 &&
+                    doesButtonMatchStoryAnswer(btn, match[1]),
                 )
               : null;
 
             if (btn1 && btn2) {
-              const t = Date.now();
-              btn1._cerolingoMatchedAt = t;
-              btn2._cerolingoMatchedAt = t;
+              btn1._cerolingoMatchedAt = nowTs;
+              btn2._cerolingoMatchedAt = nowTs;
               matchedInPass.add(btn1);
               matchedInPass.add(btn2);
-              matchedAny = true;
-              const firstClick = await storyClick(btn1, {
-                minDebounce: 80,
-                mode: "match",
-                returnPin: true,
-              });
-              await storySleep(isStoryFxEnabled() ? storyJitter(44, 14) : 16);
-              if (firstClick?.clicked && isElementActiveInStory(btn2)) {
-                storySpawnMatchLink(btn1, btn2);
-                await storyClick(btn2, { minDebounce: 80, mode: "match" });
-              }
-              firstClick?.pin?.release?.();
-              await storySleep(isStoryFxEnabled() ? storyJitter(60, 14) : 18);
+              pairQueue.push([btn1, btn2]);
             }
           }
-          return matchedAny;
+          if (pairQueue.length === 0) return false;
+          return (await storyClickMatchPairs(pairQueue)) > 0;
         };
 
         const isListLayout = challengeButtons.some((btn) =>

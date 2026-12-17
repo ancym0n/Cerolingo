@@ -78,6 +78,11 @@
           return fastFinishAudio(this, origAudioPlay, args);
         }
         cLog("bypass", "HTML5 Audio auto-blocked");
+        setTimeout(() => {
+          try {
+            this.dispatchEvent(new Event("ended"));
+          } catch {}
+        }, 10);
         return Promise.resolve();
       }
       return origAudioPlay.apply(this, args);
@@ -184,15 +189,26 @@
     return !isNonStory;
   }
 
-  function findStoryInObject(obj, depth = 6, seen = new Set()) {
+  function findStoryInObject(
+    obj,
+    depth = 3,
+    seen = new Set(),
+    budget = { count: 0, max: 140, deadline: performance.now() + 6 },
+  ) {
     if (!obj || typeof obj !== "object" || seen.has(obj)) return null;
+    if (budget) {
+      if (budget.count >= budget.max || performance.now() > budget.deadline) {
+        return null;
+      }
+      budget.count++;
+    }
     if (isStoryObj(obj)) return obj;
     if (depth <= 0 || obj instanceof Node || obj instanceof Window) return null;
     seen.add(obj);
 
     if (Array.isArray(obj)) {
-      for (let i = 0; i < Math.min(obj.length, 40); i++) {
-        const found = findStoryInObject(obj[i], depth - 1, seen);
+      for (let i = 0; i < Math.min(obj.length, 25); i++) {
+        const found = findStoryInObject(obj[i], depth - 1, seen, budget);
         if (found) return found;
       }
       return null;
@@ -211,7 +227,7 @@
     ];
     for (const k of directKeys) {
       if (obj[k] && typeof obj[k] === "object") {
-        const found = findStoryInObject(obj[k], depth - 1, seen);
+        const found = findStoryInObject(obj[k], depth - 1, seen, budget);
         if (found) return found;
       }
     }
@@ -229,7 +245,7 @@
     ]);
 
     const keys = Object.keys(obj);
-    for (let i = 0; i < Math.min(keys.length, 80); i++) {
+    for (let i = 0; i < Math.min(keys.length, 28); i++) {
       const k = keys[i];
       if (skipKeys.has(k) || k.startsWith("__react")) continue;
       let val;
@@ -239,7 +255,7 @@
         continue;
       }
       if (val && typeof val === "object") {
-        const found = findStoryInObject(val, depth - 1, seen);
+        const found = findStoryInObject(val, depth - 1, seen, budget);
         if (found) return found;
       }
     }
@@ -281,7 +297,11 @@
     }
     try {
       const parsed = JSON.parse(text);
-      const candidate = findStoryInObject(parsed, 6);
+      const candidate = findStoryInObject(parsed, 4, new Set(), {
+        count: 0,
+        max: 400,
+        deadline: performance.now() + 18,
+      });
       if (candidate) {
         recordStoryCandidate(candidate, url);
       }
@@ -348,24 +368,39 @@
     };
   }
 
+  let lastCapturedStoryPath = "";
+
   function searchFiberForStory(startNode, maxNodes, visited) {
     const queue = [startNode];
-    while (queue.length > 0 && visited.size < maxNodes) {
-      const node = queue.shift();
+    let head = 0;
+    const deadline = performance.now() + 8;
+    const createBudget = () => ({
+      count: 0,
+      max: 90,
+      deadline: Math.min(deadline, performance.now() + 3),
+    });
+
+    while (head < queue.length && visited.size < maxNodes && performance.now() < deadline) {
+      const node = queue[head++];
       if (!node || visited.has(node)) continue;
       visited.add(node);
 
-      const fromProps = findStoryInObject(node.memoizedProps, 5);
+      const fromProps = findStoryInObject(node.memoizedProps, 3, new Set(), createBudget());
       if (fromProps && recordStoryCandidate(fromProps)) return true;
 
       let s = node.memoizedState;
       let hookSteps = 0;
-      while (s && hookSteps < 40) {
+      while (s && hookSteps < 20 && performance.now() < deadline) {
         hookSteps++;
         const ms = s.memoizedState ?? s;
-        const fromState = findStoryInObject(ms, 5);
+        const fromState = findStoryInObject(ms, 3, new Set(), createBudget());
         if (fromState && recordStoryCandidate(fromState)) return true;
-        const fromQueue = findStoryInObject(s.queue?.lastRenderedState, 5);
+        const fromQueue = findStoryInObject(
+          s.queue?.lastRenderedState,
+          3,
+          new Set(),
+          createBudget(),
+        );
         if (fromQueue && recordStoryCandidate(fromQueue)) return true;
         s = s.next;
       }
@@ -377,40 +412,78 @@
   }
 
   function extractStoryFromFiber() {
+    const path = window.location.pathname;
+    const onStoryRoute = path.includes("/story") || path.includes("/stories");
     const storyDomEl = document.querySelector(
-      '[data-test="stories-element"], button[data-test="story-start"], button[data-test="stories-player-continue"], button[data-test="stories-player-done"], button[data-test="stories-choice"], [data-test="word-bank"], img[src*="stories-cdn.duolingo.com"]',
+      '[data-test="stories-element"], button[data-test="story-start"], button[data-test="stories-player-continue"], button[data-test="stories-player-done"], button[data-test="stories-choice"]',
     );
-    if (!storyDomEl) return;
+    if (!storyDomEl && !onStoryRoute) {
+      lastCapturedStoryPath = "";
+      return;
+    }
+
+    if (
+      lastCapturedStoryPath === path &&
+      document.documentElement?.hasAttribute("data-cerolingo-story-json")
+    ) {
+      return;
+    }
+
+    const anchorEl =
+      storyDomEl ||
+      document.querySelector('[data-test="word-bank"], #root');
+    if (!anchorEl) return;
 
     const visited = new Set();
+    const createBudget = () => ({
+      count: 0,
+      max: 120,
+      deadline: performance.now() + 4,
+    });
 
-    const elFiberKey = Object.keys(storyDomEl).find(
+    const elFiberKey = Object.keys(anchorEl).find(
       (k) =>
+        k.startsWith("__reactContainer$") ||
         k.startsWith("__reactFiber$") ||
         k.startsWith("__reactInternalInstance$"),
     );
     if (elFiberKey) {
-      let curr = storyDomEl[elFiberKey];
+      let curr = anchorEl[elFiberKey];
       while (curr) {
-        const fromProps = findStoryInObject(curr.memoizedProps, 5);
-        if (fromProps && recordStoryCandidate(fromProps)) return;
+        const fromProps = findStoryInObject(curr.memoizedProps, 3, new Set(), createBudget());
+        if (fromProps && recordStoryCandidate(fromProps)) {
+          lastCapturedStoryPath = path;
+          return;
+        }
 
         let s = curr.memoizedState;
         let hookSteps = 0;
-        while (s && hookSteps < 40) {
+        while (s && hookSteps < 20) {
           hookSteps++;
           const ms = s.memoizedState ?? s;
-          const fromState = findStoryInObject(ms, 5);
-          if (fromState && recordStoryCandidate(fromState)) return;
-          const fromQueue = findStoryInObject(s.queue?.lastRenderedState, 5);
-          if (fromQueue && recordStoryCandidate(fromQueue)) return;
+          const fromState = findStoryInObject(ms, 3, new Set(), createBudget());
+          if (fromState && recordStoryCandidate(fromState)) {
+            lastCapturedStoryPath = path;
+            return;
+          }
+          const fromQueue = findStoryInObject(
+            s.queue?.lastRenderedState,
+            3,
+            new Set(),
+            createBudget(),
+          );
+          if (fromQueue && recordStoryCandidate(fromQueue)) {
+            lastCapturedStoryPath = path;
+            return;
+          }
           s = s.next;
         }
 
         curr = curr.return;
       }
 
-      if (searchFiberForStory(storyDomEl[elFiberKey], 1500, visited)) {
+      if (searchFiberForStory(anchorEl[elFiberKey], 350, visited)) {
+        lastCapturedStoryPath = path;
         return;
       }
     }
@@ -423,11 +496,11 @@
           k.startsWith("__reactFiber$") ||
           k.startsWith("__reactInternalInstance$"),
       );
-      if (fiberKey) {
-        searchFiberForStory(root[fiberKey], 10000, visited);
+      if (fiberKey && searchFiberForStory(root[fiberKey], 350, visited)) {
+        lastCapturedStoryPath = path;
       }
     }
   }
 
-  setInterval(extractStoryFromFiber, 250);
+  setInterval(extractStoryFromFiber, 900);
 })();

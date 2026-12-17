@@ -45,7 +45,7 @@
   function fallbackHideVisuals() {
     document
       .querySelectorAll(
-        "#cerolingoVirtualCursor, #cerolingoSolvingBar, .cerolingo-fx-mini, .cerolingo-fx-ring, .cerolingo-fx-match-line, .cerolingo-fx-keycap",
+        "#cerolingoVirtualCursor, #cerolingoSolvingBar, .cerolingo-fx-mini, .cerolingo-agent-cursor, .cerolingo-fx-ring, .cerolingo-fx-match-line, .cerolingo-fx-keycap",
       )
       .forEach((node) => node.remove());
 
@@ -199,6 +199,166 @@
     return Boolean(res.clicked);
   }
 
+  function sendBatchCommand(action, elements, buildPayload = {}, timeoutMs = 4500) {
+    const root = document.documentElement;
+    if (!root) {
+      return { acked: false, promise: Promise.resolve(null), tagged: [] };
+    }
+
+    const reqId = `b_${nextSeq++}_${Date.now()}`;
+    const tagged = [];
+    const targetIds = [];
+
+    for (let i = 0; i < elements.length; i++) {
+      const el = elements[i];
+      if (!el || !el.isConnected) continue;
+      const targetId = `${reqId}_${i}`;
+      el.setAttribute(TARGET_ATTR, targetId);
+      tagged.push({ el, targetId });
+      targetIds.push(targetId);
+    }
+
+    const clearTags = () => {
+      for (const item of tagged) {
+        if (item.el.getAttribute(TARGET_ATTR) === item.targetId) {
+          item.el.removeAttribute(TARGET_ATTR);
+        }
+      }
+    };
+
+    let settle = null;
+    let settled = false;
+    const promise = new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pending.delete(reqId);
+        settled = true;
+        resolve(null);
+      }, timeoutMs);
+      settle = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      pending.set(reqId, { resolve: settle, timer });
+    }).finally(clearTags);
+
+    const extra =
+      typeof buildPayload === "function"
+        ? buildPayload(targetIds)
+        : { targetIds, ...buildPayload };
+    const req = { id: reqId, action, ...extra };
+    root.removeAttribute(ACK_ATTR);
+    document.dispatchEvent(
+      new CustomEvent(REQ_EVENT, { detail: JSON.stringify(req) }),
+    );
+    const acked = root.getAttribute(ACK_ATTR) === reqId;
+    root.removeAttribute(ACK_ATTR);
+
+    if (!acked) {
+      const entry = pending.get(reqId);
+      if (entry) {
+        pending.delete(reqId);
+        clearTimeout(entry.timer);
+      }
+      settle?.(null);
+      return { acked: false, promise: Promise.resolve(null), tagged };
+    }
+
+    return { acked: true, promise, tagged };
+  }
+
+  async function clickSequence(elements, opts = {}) {
+    const valid = Array.from(elements || []).filter(
+      (el) =>
+        el &&
+        el.isConnected &&
+        !el.disabled &&
+        el.getAttribute?.("aria-disabled") !== "true",
+    );
+    if (valid.length === 0) return 0;
+    if (valid.length === 1) return (await click(valid[0], opts)) ? 1 : 0;
+
+    const { acked, promise } = sendBatchCommand(
+      "clickSequence",
+      valid,
+      {
+        opts: {
+          mode: opts.mode || "click",
+          minDebounce: opts.minDebounce ?? 60,
+          pin: opts.pin,
+          pinDurationMs: opts.pinDurationMs,
+        },
+      },
+      5000,
+    );
+
+    if (!acked) {
+      let clicked = 0;
+      for (const el of valid) {
+        if (el.isConnected && !el.disabled && el.getAttribute?.("aria-disabled") !== "true") {
+          el.click();
+          clicked++;
+        }
+      }
+      return clicked;
+    }
+
+    const res = await promise;
+    return res ? Number(res.count ?? (res.clicked ? valid.length : 0)) : valid.length;
+  }
+
+  async function clickMatchPairs(pairs, opts = {}) {
+    const flat = [];
+    const pairOffsets = [];
+    for (const pair of pairs || []) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [a, b] = pair;
+      if (
+        !a ||
+        !b ||
+        !a.isConnected ||
+        !b.isConnected ||
+        a.disabled ||
+        b.disabled ||
+        a.getAttribute?.("aria-disabled") === "true" ||
+        b.getAttribute?.("aria-disabled") === "true"
+      ) {
+        continue;
+      }
+      const idx = flat.length;
+      flat.push(a, b);
+      pairOffsets.push([idx, idx + 1]);
+    }
+    if (pairOffsets.length === 0) return 0;
+
+    const { acked, promise } = sendBatchCommand(
+      "clickMatchPairs",
+      flat,
+      (ids) => ({
+        pairIds: pairOffsets
+          .filter(([i, j]) => ids[i] && ids[j])
+          .map(([i, j]) => [ids[i], ids[j]]),
+        opts: {
+          mode: opts.mode || "match",
+          minDebounce: opts.minDebounce ?? 60,
+        },
+      }),
+      5000,
+    );
+
+    if (!acked) {
+      for (const [i, j] of pairOffsets) {
+        if (flat[i].isConnected) flat[i].click();
+        if (flat[j].isConnected) flat[j].click();
+      }
+      return pairOffsets.length;
+    }
+
+    const res = await promise;
+    return res ? Number(res.matched ?? 0) : pairOffsets.length;
+  }
+
   async function typewriteInput(el, value) {
     if (!el || value == null) return;
     const str = String(value);
@@ -231,6 +391,8 @@
   window[FX_SYMBOL] = {
     isEnabled,
     click,
+    clickSequence,
+    clickMatchPairs,
     typewriteInput,
     spawnMatchLink,
     hideVisuals,
