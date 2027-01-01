@@ -1,16 +1,16 @@
 {
-  "updatedAt": "2026-12-31T22:59:55.729Z",
+  "updatedAt": "2027-01-01T23:04:29.256Z",
   "version": "v3.4.3",
   "github": {
     "downloads": 90,
     "stars": 6
   },
   "chrome": {
-    "users": 107,
+    "users": 109,
     "rating": 4.1
   },
   "firefox": {
-    "users": 83,
+    "users": 77,
     "weeklyDownloads": 5,
     "rating": 5
   }
